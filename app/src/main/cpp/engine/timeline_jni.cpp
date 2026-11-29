@@ -231,6 +231,18 @@ JNIEXPORT void JNICALL Java_com_example_engine_TimelineNative_nativeBeginSnapsho
     h->building = std::move(s);
 }
 
+// Build 278: the selected-state strip treatment + the selected clip's
+// duration-pill atlas entry, set on the snapshot under construction
+// (between nativeBeginSnapshot and nativeEndSnapshot, like the beats).
+JNIEXPORT void JNICALL Java_com_example_engine_TimelineNative_nativeSetSelectedStrip(
+    JNIEnv*, jclass, jlong p, jboolean enabled, jint durLabel) {
+    TlHandle* h = of(p);
+    if (!h) return;
+    std::lock_guard<std::mutex> lock(h->mu);
+    h->building.selStrip = enabled == JNI_TRUE;
+    h->building.selDurLabel = durLabel;
+}
+
 JNIEXPORT void JNICALL Java_com_example_engine_TimelineNative_nativeSetBeats(
     JNIEnv* env, jclass, jlong p, jlongArray beatMs, jlongArray rulerKeysMs) {
     TlHandle* h = of(p);

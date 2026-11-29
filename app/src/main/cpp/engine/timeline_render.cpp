@@ -51,22 +51,29 @@ inline uint32_t withAlpha(uint32_t argb, float alpha01) {
     return (a << 24) | (argb & 0x00FFFFFFu);
 }
 
+// Signed distance to a rounded box with per-corner radii (defined below;
+// the framebuffer's clip test needs it before its definition point).
+float sdRoundBox(float px, float py, float cx, float cy, float hx, float hy,
+                 float rTL, float rTR, float rBR, float rBL);
+
 // ---- Framebuffer + primitives (all writes bounds-checked; src-over onto an opaque canvas) ----
 struct Fb {
     uint8_t* p = nullptr;
     int w = 0, h = 0, stride = 0;
     // Optional rounded-rect clip for bar contents (the bar's own shape).
     bool clipOn = false;
-    float cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0, cr = 0;
+    float cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
+    // Build 278: per-corner clip radii (the selected bar's 18 dp left
+    // corners); uniform values reproduce the old single-radius test.
+    float crTL = 0, crTR = 0, crBR = 0, crBL = 0;
 
     bool insideClip(float x, float y) const {
         if (!clipOn) return true;
         if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1) return false;
-        if (cr <= 0) return true;
-        float qx = x < cx0 + cr ? cx0 + cr : (x > cx1 - cr ? cx1 - cr : x);
-        float qy = y < cy0 + cr ? cy0 + cr : (y > cy1 - cr ? cy1 - cr : y);
-        float dx = x - qx, dy = y - qy;
-        return dx * dx + dy * dy <= cr * cr;
+        if (crTL <= 0 && crTR <= 0 && crBR <= 0 && crBL <= 0) return true;
+        return sdRoundBox(x, y, (cx0 + cx1) / 2.f, (cy0 + cy1) / 2.f,
+                          (cx1 - cx0) / 2.f, (cy1 - cy0) / 2.f,
+                          crTL, crTR, crBR, crBL) <= 0.f;
     }
 
     void blendPx(int x, int y, uint32_t argb, float cov) {
@@ -156,15 +163,19 @@ void fillRoundRect(Fb& fb, float x, float y, float w, float h, float r, uint32_t
 }
 
 // Stroke hugging the INSIDE of the rounded rect's edge (Compose's border()).
-void strokeRoundRectIn(Fb& fb, float x, float y, float w, float h, float r, float width, uint32_t argb) {
+// Build 278: per-corner radii (the selected bar's 18 dp left corners);
+// the uniform overload below keeps every existing call site unchanged.
+void strokeRoundRectIn(Fb& fb, float x, float y, float w, float h,
+                       float rTL, float rTR, float rBR, float rBL, float width, uint32_t argb) {
     if (w <= 0 || h <= 0 || width <= 0) return;
-    r = std::min(r, std::min(w, h) / 2.f);
+    float mr = std::min(w, h) / 2.f;
+    rTL = std::min(rTL, mr); rTR = std::min(rTR, mr); rBR = std::min(rBR, mr); rBL = std::min(rBL, mr);
     int ix0 = std::max(0, (int)std::floor(x)), iy0 = std::max(0, (int)std::floor(y));
     int ix1 = std::min(fb.w, (int)std::ceil(x + w)), iy1 = std::min(fb.h, (int)std::ceil(y + h));
     float cx = x + w / 2.f, cy = y + h / 2.f;
     for (int j = iy0; j < iy1; ++j)
         for (int i = ix0; i < ix1; ++i) {
-            float sd = sdRoundBox(i + 0.5f, j + 0.5f, cx, cy, w / 2.f, h / 2.f, r, r, r, r);
+            float sd = sdRoundBox(i + 0.5f, j + 0.5f, cx, cy, w / 2.f, h / 2.f, rTL, rTR, rBR, rBL);
             float depth = -sd;  // >= 0 inside the edge, < 0 outside
             // Trapezoid: AA ramp at the outer edge, full until width-0.5, ramp out at the inner edge.
             float cov = clampf(std::min(depth + 0.5f, width - depth + 0.5f), 0.f, 1.f);
@@ -172,20 +183,30 @@ void strokeRoundRectIn(Fb& fb, float x, float y, float w, float h, float r, floa
         }
 }
 
+void strokeRoundRectIn(Fb& fb, float x, float y, float w, float h, float r, float width, uint32_t argb) {
+    strokeRoundRectIn(fb, x, y, w, h, r, r, r, r, width, argb);
+}
+
 // Stroke centred on the rounded rect's edge (the selection's outer ring).
-void strokeRoundRectC(Fb& fb, float x, float y, float w, float h, float r, float width, uint32_t argb) {
+void strokeRoundRectC(Fb& fb, float x, float y, float w, float h,
+                      float rTL, float rTR, float rBR, float rBL, float width, uint32_t argb) {
     if (w <= 0 || h <= 0 || width <= 0) return;
-    r = std::min(r, std::min(w, h) / 2.f);
+    float mr = std::min(w, h) / 2.f;
+    rTL = std::min(rTL, mr); rTR = std::min(rTR, mr); rBR = std::min(rBR, mr); rBL = std::min(rBL, mr);
     float pad = width / 2.f + 1.f;
     int ix0 = std::max(0, (int)std::floor(x - pad)), iy0 = std::max(0, (int)std::floor(y - pad));
     int ix1 = std::min(fb.w, (int)std::ceil(x + w + pad)), iy1 = std::min(fb.h, (int)std::ceil(y + h + pad));
     float cx = x + w / 2.f, cy = y + h / 2.f;
     for (int j = iy0; j < iy1; ++j)
         for (int i = ix0; i < ix1; ++i) {
-            float sd = sdRoundBox(i + 0.5f, j + 0.5f, cx, cy, w / 2.f, h / 2.f, r, r, r, r);
+            float sd = sdRoundBox(i + 0.5f, j + 0.5f, cx, cy, w / 2.f, h / 2.f, rTL, rTR, rBR, rBL);
             float cov = clampf(width / 2.f + 0.5f - std::fabs(sd), 0.f, 1.f);
             if (cov > 0) fb.blendPx(i, j, argb, cov);
         }
+}
+
+void strokeRoundRectC(Fb& fb, float x, float y, float w, float h, float r, float width, uint32_t argb) {
+    strokeRoundRectC(fb, x, y, w, h, r, r, r, r, width, argb);
 }
 
 void drawLine(Fb& fb, float x0, float y0, float x1, float y1, float width, uint32_t argb) {
@@ -232,6 +253,31 @@ void fillCircle(Fb& fb, float cx, float cy, float r, uint32_t argb) {
             float dx = i + 0.5f - cx, dy = j + 0.5f - cy;
             float cov = clampf(r + 0.5f - std::sqrt(dx * dx + dy * dy), 0.f, 1.f);
             if (cov > 0) fb.blendPx(i, j, argb, cov);
+        }
+}
+
+// Build 278: the selected lane's add button — a disc filled with the
+// reference's 145° two-stop gradient (#FF5D7D at the top-left sweeping
+// to #F52E56 at the bottom-right). The rasterizer has no gradient
+// primitive; the disc is small (36 dp), so the lerp runs per pixel
+// along the gradient axis (components of the 145° direction).
+void fillCircleGrad278(Fb& fb, float cx, float cy, float r) {
+    const float ax = 0.574f, ay = 0.819f;  // sin/cos pair of the 145° axis
+    const float span = 2.f * r * (ax + ay);
+    const float x0 = cx - r, y0 = cy - r;
+    int ix0 = std::max(0, (int)std::floor(cx - r - 1)), iy0 = std::max(0, (int)std::floor(cy - r - 1));
+    int ix1 = std::min(fb.w, (int)std::ceil(cx + r + 1)), iy1 = std::min(fb.h, (int)std::ceil(cy + r + 1));
+    for (int j = iy0; j < iy1; ++j)
+        for (int i = ix0; i < ix1; ++i) {
+            float px = i + 0.5f, py = j + 0.5f;
+            float dx = px - cx, dy = py - cy;
+            float cov = clampf(r + 0.5f - std::sqrt(dx * dx + dy * dy), 0.f, 1.f);
+            if (cov <= 0) continue;
+            float t = span > 0.f ? clampf(((px - x0) * ax + (py - y0) * ay) / span, 0.f, 1.f) : 0.f;
+            uint32_t rr = (uint32_t)(255.f + (245.f - 255.f) * t + 0.5f);
+            uint32_t gg = (uint32_t)(93.f + (46.f - 93.f) * t + 0.5f);
+            uint32_t bb = (uint32_t)(125.f + (86.f - 125.f) * t + 0.5f);
+            fb.blendPx(i, j, 0xFF000000u | (rr << 16) | (gg << 8) | bb, cov);
         }
 }
 
@@ -761,12 +807,17 @@ void drawClip(Fb& fb, const Ctx& c, int32_t ti, int32_t ci, bool asDragged) {
     bool selected = (cl.flags & kFlagSelected) != 0;
     bool multiSel = (cl.flags & kFlagMulti) != 0;
     float barR = inChain ? c.dp(6) : (s.comfort ? c.dp(8) : c.dp(7));
+    // Build 278: in the selected state the selected bar is the reference's
+    // filmstrip — its LEFT corners round at 18 dp (the right corners keep
+    // the bar radius). Everywhere else rL == barR and the bar is unchanged.
+    bool stripSel = selected && s.selStrip && !inChain;
+    float rL = stripSel ? c.dp(18) : barR;
     float cy = y + h / 2.f;
 
     if (cl.flags & kFlagController) {
         // Hollow teal (the settled Controller treatment): no fill but a faint wash when selected.
-        if (selected) fillRoundRect(fb, x, y, w, h, barR, mulAlpha(withAlpha(kTeal, 0.14f), alphaMul));
-        strokeRoundRectIn(fb, x, y, w, h, barR, c.dp(selected ? 2 : 1.5f), mulAlpha(kTeal, alphaMul));
+        if (selected) fillRoundRect(fb, x, y, w, h, rL, barR, barR, rL, mulAlpha(withAlpha(kTeal, 0.14f), alphaMul));
+        strokeRoundRectIn(fb, x, y, w, h, rL, barR, barR, rL, c.dp(selected ? 2 : 1.5f), mulAlpha(kTeal, alphaMul));
         blitLeft(fb, c.at, cl.label, x + c.dp(9), cy, kTeal, alphaMul);
         return;
     }
@@ -774,14 +825,17 @@ void drawClip(Fb& fb, const Ctx& c, int32_t ti, int32_t ci, bool asDragged) {
     // Selection outer ring (behind the body, 2 dp outside it).
     if (selected || multiSel) {
         float o = c.dp(2.f);
-        strokeRoundRectC(fb, x - o, y - o, w + 2 * o, h + 2 * o, barR + o, c.dp(1),
+        strokeRoundRectC(fb, x - o, y - o, w + 2 * o, h + 2 * o, rL + o, barR + o, barR + o, rL + o, c.dp(1),
                          mulAlpha(withAlpha(kWhite, 0.25f), alphaMul));
     }
     // Body.
-    fillRoundRect(fb, x, y, w, h, barR, mulAlpha(cl.color, alphaMul));
+    fillRoundRect(fb, x, y, w, h, rL, barR, barR, rL, mulAlpha(cl.color, alphaMul));
 
     // Contents, clipped to the bar's rounded shape (Compose clips the bar box).
-    fb.clipOn = true; fb.cx0 = x; fb.cy0 = y; fb.cx1 = x + w; fb.cy1 = y + h; fb.cr = barR;
+    float clipMaxR = std::min(w, h) / 2.f;
+    fb.clipOn = true; fb.cx0 = x; fb.cy0 = y; fb.cx1 = x + w; fb.cy1 = y + h;
+    fb.crTL = std::min(rL, clipMaxR); fb.crTR = std::min(barR, clipMaxR);
+    fb.crBR = std::min(barR, clipMaxR); fb.crBL = std::min(rL, clipMaxR);
     if ((cl.flags & kFlagVideo) && !inChain) {
         // Build 259: real filmstrip thumbnails once the clip's strip has
         // been extracted; until then the build-224 fake cell shading over
@@ -851,7 +905,7 @@ void drawClip(Fb& fb, const Ctx& c, int32_t ti, int32_t ci, bool asDragged) {
     }
     // Selection border (inside the edge).
     if (selected || multiSel)
-        strokeRoundRectIn(fb, x, y, w, h, barR, c.dp(1.5f), mulAlpha(kWhite, alphaMul));
+        strokeRoundRectIn(fb, x, y, w, h, rL, barR, barR, rL, c.dp(1.5f), mulAlpha(kWhite, alphaMul));
     // fx badge.
     if ((cl.flags & kFlagFx) && !inChain) {
         float bcx = x + c.dp(1.5f) + c.dp(7), bcy = y - c.dp(1.5f) + c.dp(7), br = c.dp(7);
@@ -1005,6 +1059,28 @@ void Renderer::draw(uint8_t* dst, int32_t dstW, int32_t dstH, int32_t stride, co
         v.dragClip < (int32_t)s.tracks[v.dragTrack].clips.size())
         drawClip(fb, c, v.dragTrack, v.dragClip, true);
 
+    // Build 278: the selected bar's DURATION PILL (the reference's dark
+    // chip at the clip's top-right, showing the clip's real duration in
+    // "1:08.3" form — the atlas entry is resolved by Kotlin). Drawn over
+    // the bar but under the playhead (the reference's z-order). Chain
+    // sections are not filmstrips: no pill on the section band.
+    if (s.selStrip && s.selDurLabel >= 0 && selTrack >= 0 && selClip >= 0) {
+        const Clip& sc = s.tracks[selTrack].clips[selClip];
+        if (!(sc.flags & kFlagChain)) {
+            float bx, by, bw, bh;
+            barRectPx(s, v, selTrack, selClip, &bx, &by, &bw, &bh);
+            float ew = entryW(atlas_, s.selDurLabel), eh = entryH(atlas_, s.selDurLabel);
+            if (ew > 0 && eh > 0) {
+                float pw = ew + c.dp(8), ph = eh + c.dp(2);
+                float pRight = std::min(bx + bw, (float)dstW) - c.dp(4);
+                float pTop = by + c.dp(1);
+                fillRoundRect(fb, pRight - pw, pTop, pw, ph, c.dp(3), 0xB80F1620u);
+                blitCentered(fb, atlas_, s.selDurLabel, pRight - pw / 2.f, pTop + ph / 2.f,
+                             kWhite, 1.f);
+            }
+        }
+    }
+
     // ---- Left rail (eye cells), drawn over the lanes ----
     float railW = s.railWPx;
     for (int32_t ti = 0; ti < (int32_t)s.tracks.size(); ++ti) {
@@ -1043,6 +1119,20 @@ void Renderer::draw(uint8_t* dst, int32_t dstW, int32_t dstH, int32_t stride, co
                         headHidden ? kEyeHidden : kEyeTint, 1.f);
             }
         }
+    }
+
+    // Build 278: the selected lane's ADD BUTTON — the reference's 36 dp
+    // gradient disc at the strip's left end, over the lane (and over the
+    // rail's right edge zone it visually belongs to). Its tap zone is
+    // kZoneAdd in hitTest; the playhead still draws over it.
+    if (s.selStrip && selTrack >= 0) {
+        float top = laneTopPx(s, v, selTrack);
+        float bcy = top + s.tracks[selTrack].heightPx / 2.f;
+        float bcx = railW + c.dp(22);
+        fillCircleGrad278(fb, bcx, bcy, c.dp(18));
+        float arm = c.dp(5.5f), sw = c.dp(2.2f);
+        drawLine(fb, bcx - arm, bcy, bcx + arm, bcy, sw, kWhite);
+        drawLine(fb, bcx, bcy - arm, bcx, bcy + arm, sw, kWhite);
     }
 
     // ---- Playhead line through the lanes (soft dark underlay + 2 dp white) ----
@@ -1170,6 +1260,15 @@ Zone Renderer::hitTest(float x, float y, const View& v, int32_t* track, int32_t*
                 if (x >= bx - dp(26) && x < bx) { *clip = selC; return kZoneTrimL; }
                 if (x >= bx + bw && x < bx + bw + dp(26)) { *clip = selC; return kZoneTrimR; }
             }
+        }
+        // Build 278: the selected lane's add button (drawn over the lane's
+        // left end). Tested AFTER the trim handles: if the selected bar's
+        // left edge slides under the button, trimming keeps the touch;
+        // before the bars, so the button wins over the bar body beneath it.
+        if (ti == selT && selC >= 0 && s.selStrip) {
+            float bcx = s.railWPx + dp(22), bcy = top + tr.heightPx / 2.f;
+            float ddx = x - bcx, ddy = y - bcy;
+            if (ddx * ddx + ddy * ddy <= dp(18) * dp(18)) { *clip = selC; return kZoneAdd; }
         }
         // Bars (topmost last: children over the chain, later clips over earlier).
         for (int32_t ci = (int32_t)tr.clips.size() - 1; ci >= 0; --ci) {

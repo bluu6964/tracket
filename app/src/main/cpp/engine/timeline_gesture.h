@@ -46,7 +46,8 @@ enum EventType : int32_t {
     kEvDelete,            // the gesture's clip: chain / child x
     kEvArmLongPress,      // a = delay ms: the host calls longPressFired() after that unless cancelled
     kEvCancelLongPress,   // the host drops that timer
-    kEvAnimate            // a fling is running: the host calls tick() on the next frame
+    kEvAnimate,           // a fling is running: the host calls tick() on the next frame
+    kEvAddMedia           // build 278: tap on the selected lane's gradient add button
 };
 
 struct Event {

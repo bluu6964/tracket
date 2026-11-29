@@ -251,6 +251,9 @@ void Gesture::dispatchTap(const Renderer& r, std::vector<Event>* out) {
         case kZoneChildX:
             if (hasClip()) emit(out, kEvDelete);
             break;
+        case kZoneAdd:
+            emit(out, kEvAddMedia);
+            break;
         default:
             break;  // ruler / empty / trim / fade: a tap does nothing
     }
@@ -348,7 +351,15 @@ void Gesture::touch(const Renderer& r, const TouchInput& in, std::vector<Event>*
                 case kPending: {
                     const float totalDx = x - downX_;
                     const float totalDy = y - downY_;
-                    if (isTrimOrFade(downZone_)) {
+                    if (downZone_ == kZoneAdd) {
+                        // Build 278: the add button is a tap target only —
+                        // a real movement kills the gesture outright (no
+                        // scrub / scroll ever starts from the button).
+                        if (std::fabs(totalDx) > touchSlop_ || std::fabs(totalDy) > touchSlop_) {
+                            cancelLongPress(out);
+                            mode_ = kDead;
+                        }
+                    } else if (isTrimOrFade(downZone_)) {
                         // detectHorizontalDragGestures: starts on horizontal slop.
                         if (std::fabs(totalDx) > touchSlop_ && std::fabs(totalDx) >= std::fabs(totalDy)) {
                             cancelLongPress(out);

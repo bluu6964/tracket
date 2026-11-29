@@ -37,6 +37,22 @@ class SelToolsGeometryTest {
     }
 
     @Test
+    fun searchRowKeepsTheSlotHeight() {
+        // Build 278: the search row replaces the strip zone at the same
+        // height — the surface (and the canvas budget) never moves.
+        assertEquals(
+            g.PAD_TOP_DP + g.stripZoneHeightDp(),
+            g.searchRowHeightDp(),
+            0f
+        )
+        assertEquals(
+            g.TOTAL_H_DP,
+            g.searchRowHeightDp() + g.DIVIDER_H_DP + g.listViewportHeightDp(),
+            0f
+        )
+    }
+
+    @Test
     fun stripZonePlacement() {
         // Button top = (8 + 2) dp; divider top = (8 + 76) dp; list top = 85 dp.
         assertEquals(20f, g.stripButtonTopPx(d), 0f)

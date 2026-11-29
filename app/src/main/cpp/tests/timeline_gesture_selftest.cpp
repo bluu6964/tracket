@@ -110,6 +110,36 @@ int main() {
         CHECK(count(u, kEvToggleMulti) == 1, "rail tap in multi-select toggles the check");
     }
 
+    // ---- build 278: the selected lane's add button ----
+    {
+        Snapshot s = makeScene();
+        s.selStrip = true;
+        Rig rig(s);
+        auto d = rig.send(kActionDown, 128, 128);
+        CHECK(count(d, kEvArmLongPress) == 0, "add button never arms the long-press timer");
+        auto u = rig.send(kActionUp, 128, 128);
+        CHECK(count(u, kEvAddMedia) == 1, "tap on the add button emits add-media");
+        CHECK(count(u, kEvSelect) == 0, "add button tap does not select");
+    }
+    {
+        Snapshot s = makeScene();
+        s.selStrip = true;
+        Rig rig(s);
+        rig.send(kActionDown, 128, 128);
+        auto m = rig.send(kActionMove, 170, 128);
+        CHECK(count(m, kEvScrubStart) == 0 && count(m, kEvSeek) == 0,
+              "drag from the add button never scrubs");
+        auto u = rig.send(kActionUp, 170, 128);
+        CHECK(count(u, kEvAddMedia) == 0, "dragged-off add button does not fire");
+    }
+    {
+        // Without selStrip the same spot is empty lane: a drag scrubs as before.
+        Rig rig(makeScene());
+        rig.send(kActionDown, 128, 128);
+        auto m = rig.send(kActionMove, 170, 128);
+        CHECK(count(m, kEvScrubStart) == 1, "no strip: the add-button spot scrubs like any lane");
+    }
+
     // ---- scrub ----
     {
         Rig rig(makeScene());

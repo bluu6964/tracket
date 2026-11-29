@@ -273,7 +273,22 @@ enum class UiLabelStyle(
     SEL_LIST_LABEL_MED(15f, 500),
 
     /** Build 277: the selected-tools list's badges (NEW / AI): 10 sp Bold, 0.4 sp tracking. */
-    SEL_BADGE(10f, 700, letterSpacingSp = 0.4f);
+    SEL_BADGE(10f, 700, letterSpacingSp = 0.4f),
+
+    /** Build 278: the selected header's layer name (the reference's .name): 18 sp Medium. */
+    SEL_NAME_278(18f, 500),
+
+    /** Build 278: the selected header's resolution label: 15 sp Bold. */
+    SEL_RES_278(15f, 700),
+
+    /** Build 278: the selected header's Next pill label: 14 sp SemiBold. */
+    SEL_NEXT_278(14f, 600),
+
+    /** Build 278: the selected controls bar's current time: 13 sp Medium, tabular figures. */
+    TIME_CUR_278(13f, 500, tnum = true),
+
+    /** Build 278: the selected controls bar's total time: 12.5 sp Regular, tabular figures. */
+    TIME_TOT_278(12.5f, 400, tnum = true);
 
     companion object {
         /** The pager label style for an auto-fit size (7.5–10 sp in 0.5 steps). */

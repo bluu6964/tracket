@@ -202,6 +202,8 @@ int main() {
     CHECK(r.hitTest(650, 128, v, &tr, &cl) == kZoneTrimR && cl == 0, "right trim handle");
     CHECK(r.hitTest(250, 128, v, &tr, &cl) == kZoneTrimL && cl == 0, "left trim handle");
     CHECK(r.hitTest(700, 460, v, &tr, &cl) == kZoneEmpty, "empty lane area");
+    // Build 278: without the selected-strip flag the add-button spot is plain lane.
+    CHECK(r.hitTest(128, 128, v, &tr, &cl) == kZoneEmpty, "add-button spot is empty without selStrip");
     {
         // Scene B: the chain section is the selection -> its delete affordances are live.
         Snapshot sB = s;
@@ -259,7 +261,43 @@ int main() {
     CHECK(px(42, 128) == 0xFF141B24u, "rail eye pupil shows the cell colour");
     CHECK(nearPx(px(370, 110), 0xFF1BBC87u, 4), "video bar filmstrip cell tint over the body colour");
     CHECK(px(363, 50) == 0xFFF4F4F5u, "timecode digit at the ruler centre");
+    CHECK(px(108, 114) == 0xFF0A0E13u, "no add button without selStrip");
     writeBmp("/tmp/timeline-proof.bmp", img, W, H);
+
+    // ---- Build 278: the selected strip (add button, rounded-left bar, duration pill) ----
+    {
+        Snapshot sS = sA;  // scene A: the video clip is the selection
+        sS.selStrip = true;
+        sS.selDurLabel = idx[9];
+        Renderer rS;
+        rS.setAtlas(ta.at);
+        rS.setSnapshot(sS);
+        // The button: centre = rail (84) + 22 dp (44) = 128, lane centre 128, r = 36.
+        CHECK(rS.hitTest(128, 128, v, &tr, &cl) == kZoneAdd && tr == 0 && cl == 0,
+              "add button hit at its centre");
+        CHECK(rS.hitTest(105, 105, v, &tr, &cl) == kZoneAdd, "add button hit near its rim");
+        CHECK(rS.hitTest(250, 128, v, &tr, &cl) == kZoneTrimL && cl == 0,
+              "trim handle still wins beside the button");
+        CHECK(rS.hitTest(300, 128, v, &tr, &cl) == kZoneBar && cl == 0,
+              "bar body still hits past the button");
+        std::vector<uint8_t> imgS((size_t)W * H * 4, 0);
+        rS.draw(imgS.data(), W, H, W * 4, v);
+        auto pxS = [&](int x, int y) {
+            const uint8_t* p = &imgS[((size_t)y * W + x) * 4];
+            return ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) |
+                   ((uint32_t)p[1] << 8) | p[2];
+        };
+        // Gradient disc at (108, 114): t ~ 0.28 along the 145° axis.
+        CHECK(nearPx(pxS(108, 114), 0xFFFC5072u, 6), "add button gradient colour");
+        CHECK(pxS(128, 128) == 0xFFFFFFFFu, "add button plus glyph");
+        // The 18 dp left corner cuts the bar's top-left: background shows
+        // where the 7 dp corner used to paint the filmstrip.
+        CHECK(pxS(276, 100) == 0xFF0A0E13u, "selected bar 18 dp left corner cut");
+        // Duration pill over the filmstrip at the bar's top-right
+        // (pill spans x 566..622, y 98..118; its text block starts x 574).
+        CHECK(nearPx(pxS(570, 99), 0xFF17453Fu, 8), "duration pill dark slate over the filmstrip");
+        CHECK(pxS(594, 108) == 0xFFFFFFFFu, "duration pill text block");
+    }
 
     // ---- Build 227 hardening: hostile snapshots must not crash or read OOB ----
     {

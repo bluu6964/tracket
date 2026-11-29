@@ -627,9 +627,19 @@ object PanelGeometry {
         const val BADGE_PAD_V_DP = 2f
         const val BADGE_CORNER_DP = 5f
 
+        // Tools-list search (build 278): while the header's search icon
+        // has the search open, a field row takes the strip zone's place
+        // at the SAME height, so the slot — and the canvas — never move.
+        const val SEARCH_FIELD_H_DP = 40f
+        const val SEARCH_CORNER_DP = 10f
+        const val SEARCH_ICON_DP = 18f
+
         /** The strip zone's height: its top pad + the button + bottom pad + bottom margin. */
         fun stripZoneHeightDp(): Float =
             STRIP_PAD_TOP_DP + STRIP_BTN_H_DP + STRIP_PAD_BOTTOM_DP + STRIP_MARGIN_BOTTOM_DP
+
+        /** The search row's height: exactly the strip zone it replaces (incl. the surface's top pad). */
+        fun searchRowHeightDp(): Float = PAD_TOP_DP + stripZoneHeightDp()
 
         /** The tools list's viewport height inside the total slot. */
         fun listViewportHeightDp(): Float =

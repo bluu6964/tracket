@@ -314,71 +314,166 @@ object ChromeGeometry {
 
     // ── Selected header (SelectedHeader219) ─────────────────────────
 
+    /**
+     * Build 278: the selected header follows Sarowar's reference
+     * (ai_studio_code__98.html) .top-bar — X (deselect) + the layer's
+     * real name with a chevron (tap = the layer menu) on the left;
+     * search, the real export-resolution label and the white "Next"
+     * pill (Export) on the right. The reference's bar is 54 px tall;
+     * the screen's header slot is 44 dp (it feeds the canvas math —
+     * CANVAS LAW), so the bar fills the slot and centres its content,
+     * the build-219 precedent. (Builds 219–277 drew a different header
+     * here — back / underlined name / Layers / Delete / More — whose
+     * functions all live on in the chevron menu.)
+     */
     object SelHeader {
-        const val PAD_DP = 10f
-        const val GAP_DP = 10f
-        // Build 260 (Sarowar's order): the selected header's buttons
-        // grow ×1.2 — glyphs 19 → 22.8 (back / layers / more) and
-        // 18 → 21.6 (delete), button padding 4 → 4.8.
-        const val BTN_GLYPH_DP = 22.8f
-        const val DELETE_GLYPH_DP = 21.6f
-        const val BTN_PAD_DP = 4.8f
-        const val NAME_MAX_DP = 180f
-        const val UNDERLINE_GAP_DP = 2f
-        const val UNDERLINE_H_DP = 1f
+        const val PAD_START_DP = 15f
+        const val PAD_END_DP = 14f
+        const val CLOSE_BOX_DP = 34f
+        const val CLOSE_GLYPH_DP = 19f
+        const val NAME_GAP_DP = 4f
+        const val CHEV_GLYPH_DP = 16f
+        const val CHEV_GAP_DP = 2f
+        const val GROUP_GAP_DP = 10f
+        const val SEARCH_BOX_DP = 34f
+        const val SEARCH_GLYPH_DP = 19f
+        const val NEXT_H_DP = 36f
+        const val NEXT_CORNER_DP = 10f
+        const val NEXT_PAD_START_DP = 12f
+        const val NEXT_PAD_END_DP = 10f
+        const val NEXT_GAP_DP = 2f
+        const val NEXT_CHEV_DP = 13f
 
-        /** A SelIconBtn's edge: glyph + [BTN_PAD_DP] padding on both sides. */
-        fun btnSizeDp(glyphDp: Float): Float = glyphDp + 2f * BTN_PAD_DP
+        fun closeLeftPx(density: Float): Float = PAD_START_DP * density
 
-        fun backLeftPx(density: Float): Float = PAD_DP * density
+        /** A glyph centred inside its square touch box. */
+        fun boxGlyphLeftPx(boxLeftPx: Float, boxDp: Float, glyphDp: Float, density: Float): Float =
+            boxLeftPx + (boxDp - glyphDp) * density / 2f
 
-        fun nameBoxLeftPx(density: Float): Float =
-            (PAD_DP + btnSizeDp(BTN_GLYPH_DP) + GAP_DP) * density
-
-        /**
-         * The name wrap's width: the row's fixed parts — 2 pads +
-         * 4 gaps + the back / layers / more buttons + the delete
-         * button (188.4 dp since build 260; 167 dp before).
-         */
-        fun nameBoxWidthPx(widthPx: Float, density: Float): Float =
-            widthPx - (2f * PAD_DP + 4f * GAP_DP +
-                3f * btnSizeDp(BTN_GLYPH_DP) + btnSizeDp(DELETE_GLYPH_DP)) * density
-
-        /** The name column's width: the wrap's width capped at the reference's 180 dp. */
-        fun columnWidthPx(widthPx: Float, density: Float): Float =
-            minOf(nameBoxWidthPx(widthPx, density), NAME_MAX_DP * density)
-
-        fun columnHeightPx(textHeightPx: Float, density: Float): Float =
-            textHeightPx + (UNDERLINE_GAP_DP + UNDERLINE_H_DP) * density
-
-        fun columnTopPx(heightPx: Float, textHeightPx: Float, density: Float): Float =
-            (heightPx - columnHeightPx(textHeightPx, density)) / 2f
-
-        fun underlineTopPx(heightPx: Float, textHeightPx: Float, density: Float): Float =
-            columnTopPx(heightPx, textHeightPx, density) +
-                textHeightPx + UNDERLINE_GAP_DP * density
-
-        fun layersLeftPx(widthPx: Float, density: Float): Float =
-            nameBoxLeftPx(density) + nameBoxWidthPx(widthPx, density) + GAP_DP * density
-
-        fun deleteLeftPx(widthPx: Float, density: Float): Float =
-            layersLeftPx(widthPx, density) +
-                (btnSizeDp(BTN_GLYPH_DP) + GAP_DP) * density
-
-        fun moreLeftPx(widthPx: Float, density: Float): Float =
-            deleteLeftPx(widthPx, density) +
-                (btnSizeDp(DELETE_GLYPH_DP) + GAP_DP) * density
-
-        /** A button's touch-box top: the button is centred vertically in the slot. */
-        fun btnTopPx(heightPx: Float, glyphDp: Float, density: Float): Float =
-            (heightPx - btnSizeDp(glyphDp) * density) / 2f
-
-        /** A glyph's box: 4 dp inside its button, centred vertically in the slot. */
-        fun glyphLeftPx(btnLeftPx: Float, density: Float): Float =
-            btnLeftPx + BTN_PAD_DP * density
+        /** A box centred vertically in the slot. */
+        fun boxTopPx(heightPx: Float, boxDp: Float, density: Float): Float =
+            (heightPx - boxDp * density) / 2f
 
         fun glyphTopPx(heightPx: Float, glyphDp: Float, density: Float): Float =
             (heightPx - glyphDp * density) / 2f
+
+        fun nameLeftPx(density: Float): Float =
+            (PAD_START_DP + CLOSE_BOX_DP + NAME_GAP_DP) * density
+
+        /** The Next pill's width: pads + label advance + gap + chevron. */
+        fun nextWidthPx(nextAdvancePx: Float, density: Float): Float =
+            (NEXT_PAD_START_DP + NEXT_GAP_DP + NEXT_CHEV_DP + NEXT_PAD_END_DP) * density +
+                nextAdvancePx
+
+        fun nextLeftPx(widthPx: Float, nextWidthPx: Float, density: Float): Float =
+            widthPx - PAD_END_DP * density - nextWidthPx
+
+        fun nextTopPx(heightPx: Float, density: Float): Float =
+            (heightPx - NEXT_H_DP * density) / 2f
+
+        fun nextTextLeftPx(nextLeftPx: Float, density: Float): Float =
+            nextLeftPx + NEXT_PAD_START_DP * density
+
+        fun nextChevLeftPx(nextLeftPx: Float, nextAdvancePx: Float, density: Float): Float =
+            nextLeftPx + NEXT_PAD_START_DP * density + nextAdvancePx + NEXT_GAP_DP * density
+
+        /** The right group's total width: search box + gap + resolution label + gap + Next pill. */
+        fun rightGroupWidthPx(resAdvancePx: Float, nextWidthPx: Float, density: Float): Float =
+            SEARCH_BOX_DP * density + GROUP_GAP_DP * density + resAdvancePx +
+                GROUP_GAP_DP * density + nextWidthPx
+
+        fun searchLeftPx(widthPx: Float, resAdvancePx: Float, nextWidthPx: Float, density: Float): Float =
+            widthPx - PAD_END_DP * density -
+                rightGroupWidthPx(resAdvancePx, nextWidthPx, density)
+
+        fun resLeftPx(widthPx: Float, resAdvancePx: Float, nextWidthPx: Float, density: Float): Float =
+            nextLeftPx(widthPx, nextWidthPx, density) - GROUP_GAP_DP * density - resAdvancePx
+
+        /**
+         * The name's ellipsize cap: from the name's left edge to the
+         * chevron's box, minus the gap before the right group. Never
+         * negative (a very narrow slot ellipsizes the name away).
+         */
+        fun nameCapPx(widthPx: Float, resAdvancePx: Float, nextWidthPx: Float, density: Float): Float =
+            maxOf(
+                0f,
+                searchLeftPx(widthPx, resAdvancePx, nextWidthPx, density) -
+                    GROUP_GAP_DP * density -
+                    (CHEV_GAP_DP + CHEV_GLYPH_DP) * density -
+                    nameLeftPx(density)
+            )
+
+        /** The chevron's box left: right after the (ellipsized) name's advance. */
+        fun chevLeftPx(nameAdvancePx: Float, density: Float): Float =
+            nameLeftPx(density) + nameAdvancePx + CHEV_GAP_DP * density
+    }
+
+    // ── Selected controls bar (build 278) ───────────────────────────
+
+    /**
+     * Build 278: the SELECTED state's controls bar, from the same
+     * reference's .controls-bar (46 px design in the screen's 34 dp
+     * playControlsH slot — the slot feeds the canvas math, so the bar
+     * fills it and centres its content; the NO-selection bar keeps the
+     * build-276 PlayControlsSection). Left: play/pause, a 1 dp
+     * divider, the select-clips button. Centre: the stacked real
+     * timestamp (current over total). Right: undo / redo, each dimmed
+     * to the reference's #555 exactly when its own stack is empty.
+     */
+    object SelControls {
+        const val BG_ARGB = 0xFF141414.toInt()
+        const val HAIRLINE_ARGB = 0xFF050505.toInt()
+        const val INK_ARGB = 0xFFF4F4F5.toInt()
+        const val DIM_ARGB = 0xFF555555.toInt()
+        const val DIVIDER_ARGB = 0xFF2C2C2C.toInt()
+        const val TOTAL_ARGB = 0xFF8C8C8C.toInt()
+
+        const val PAD_DP = 12f
+        const val BTN_DP = 28f
+        const val GLYPH_PLAY_DP = 19f
+        const val GLYPH_SMALL_DP = 17f
+        const val GLYPH_SELECT_DP = 20f
+        const val DIVIDER_W_DP = 1f
+        const val DIVIDER_H_DP = 22f
+        const val GAP1_DP = 8f
+        const val GAP2_DP = 8f
+        const val RIGHT_GAP_DP = 10f
+
+        fun playLeftPx(density: Float): Float = PAD_DP * density
+
+        fun dividerLeftPx(density: Float): Float =
+            (PAD_DP + BTN_DP + GAP1_DP) * density
+
+        fun selectLeftPx(density: Float): Float =
+            dividerLeftPx(density) + (DIVIDER_W_DP + GAP2_DP) * density
+
+        fun redoLeftPx(widthPx: Float, density: Float): Float =
+            widthPx - (PAD_DP + BTN_DP) * density
+
+        fun undoLeftPx(widthPx: Float, density: Float): Float =
+            redoLeftPx(widthPx, density) - (BTN_DP + RIGHT_GAP_DP) * density
+
+        fun btnTopPx(heightPx: Float, density: Float): Float =
+            (heightPx - BTN_DP * density) / 2f
+
+        /** A glyph centred inside its 28 dp button. */
+        fun glyphLeftPx(btnLeftPx: Float, glyphDp: Float, density: Float): Float =
+            btnLeftPx + (BTN_DP - glyphDp) * density / 2f
+
+        fun glyphTopPx(heightPx: Float, glyphDp: Float, density: Float): Float =
+            (heightPx - glyphDp * density) / 2f
+
+        /** The divider's top: the 22 dp rule centred in the slot. */
+        fun dividerTopPx(heightPx: Float, density: Float): Float =
+            (heightPx - DIVIDER_H_DP * density) / 2f
+
+        /** The timestamp stack's top: the two lines' layout heights, centred. */
+        fun stackTopPx(heightPx: Float, curTextHeightPx: Float, totTextHeightPx: Float): Float =
+            (heightPx - curTextHeightPx - totTextHeightPx) / 2f
+
+        /** One timestamp line's layout-box left: the line centred on the bar. */
+        fun lineLeftPx(widthPx: Float, advancePx: Float): Float =
+            (widthPx - advancePx) / 2f
     }
 
     // ── Multi-select bar (MultiSelectBar) ───────────────────────────

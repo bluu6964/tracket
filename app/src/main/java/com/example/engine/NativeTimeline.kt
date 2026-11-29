@@ -72,6 +72,8 @@ internal object TimelineNative {
         hasRange: Boolean, rangeInMs: Long, rangeOutMs: Long
     )
     @JvmStatic external fun nativeSetBeats(h: Long, beatMs: LongArray?, rulerKeysMs: LongArray?)
+    /** Build 278: the selected-state strip flag + the selected clip's duration-pill atlas entry. */
+    @JvmStatic external fun nativeSetSelectedStrip(h: Long, enabled: Boolean, durLabel: Int)
     @JvmStatic external fun nativeAddTrack(h: Long, heightPx: Float, chainClip: Int): Int
     @JvmStatic external fun nativeAddClip(
         h: Long, trackIdx: Int, startMs: Long, durMs: Long, kind: Int, color: Int,
@@ -114,6 +116,7 @@ internal const val TL_ZONE_FADE_L = 8
 internal const val TL_ZONE_FADE_R = 9
 internal const val TL_ZONE_CHAIN_X = 10
 internal const val TL_ZONE_CHILD_X = 11
+internal const val TL_ZONE_ADD = 12
 
 // Gesture events (mirror am::timeline::EventType in timeline_gesture.h).
 internal const val TL_EV_REDRAW = 0
@@ -134,6 +137,7 @@ internal const val TL_EV_DELETE = 14
 internal const val TL_EV_ARM_LONG_PRESS = 15
 internal const val TL_EV_CANCEL_LONG_PRESS = 16
 internal const val TL_EV_ANIMATE = 17
+internal const val TL_EV_ADD_MEDIA = 18
 /** Events one JNI touch call can return (the buffer holds 3 doubles per event). */
 internal const val TL_EV_CAPACITY = 16
 
@@ -333,7 +337,9 @@ internal class TlSnapshotInput(
     val exportOutMs: Long?,
     val pxPerMs: Float,
     val comfort: Boolean,
-    val bottomPadPx: Float
+    val bottomPadPx: Float,
+    /** Build 278: the selected-state strip treatment (selected && !multi). */
+    val selStrip: Boolean = false
 )
 
 /**
@@ -573,6 +579,9 @@ internal class NativeTimelineEngine(context: Context) {
         class ClipLabels(val label: Int, val chip: Int, val badge: Int)
         val perTrack = ArrayList<List<ClipLabels>>()
         var failed = atlas.overflowed
+        // Build 278: the selected clip's duration pill ("1:08.3"), resolved
+        // in the TOTAL style (the renderer tints it white on the pill).
+        var selDurLabel = -1
         for (track in input.tracks) {
             val chainClip = track.clips.firstOrNull { it.type == LayerType.CHAIN }
             val list = ArrayList<ClipLabels>()
@@ -624,6 +633,12 @@ internal class NativeTimelineEngine(context: Context) {
                         )
                     }
                 }
+                if (clip.id == input.selectedClipId) {
+                    selDurLabel = atlas.resolve(
+                        com.example.model.DurationText.formatClipDuration(clip.durationMs),
+                        TlLabelStyle.TOTAL, 0f
+                    )
+                }
                 if (atlas.overflowed) failed = true
                 list.add(ClipLabels(label, chip, badge))
             }
@@ -641,6 +656,7 @@ internal class NativeTimelineEngine(context: Context) {
             hasRange, input.exportInMs ?: 0L, input.exportOutMs ?: 0L
         )
         TimelineNative.nativeSetBeats(h, input.beatMs.toLongArray(), input.rulerKeysMs.toLongArray())
+        TimelineNative.nativeSetSelectedStrip(h, input.selStrip, selDurLabel)
         input.tracks.forEachIndexed { ti, track ->
             val chainClipIdx = track.clips.indexOfFirst { it.type == LayerType.CHAIN }
             val chainClip = track.clips.getOrNull(chainClipIdx)

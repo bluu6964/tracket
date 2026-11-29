@@ -50,6 +50,8 @@ fun TimelineSlot(
     onSpeedAction: (() -> Unit)?,
     onReverseAction: (() -> Unit)?,
     onReplaceAction: () -> Unit,
+    /** Build 278: the selected lane's gradient add button (the dock's add-media flow). */
+    onAddMediaAction: () -> Unit,
     editingGroupId: String?,
     viewModel: VideoEditorViewModel
 ) {
@@ -77,6 +79,7 @@ fun TimelineSlot(
             multiSelectIds = multiSelectIds,
             onLongPressLane = { id -> viewModel.enterMultiSelect(id) },
             onToggleMulti = { id -> viewModel.toggleMultiSelect(id) },
+            onAddMedia = onAddMediaAction,
             beatMarksMs = beatMarks,
             exportInMs = exportInMs,
             exportOutMs = exportOutMs,

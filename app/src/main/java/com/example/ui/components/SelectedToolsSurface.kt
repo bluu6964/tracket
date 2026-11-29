@@ -1,32 +1,51 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.engine.UiLabelAtlas
 import com.example.engine.UiLabelStyle
 import com.example.engine.rememberUiAtlas
@@ -128,7 +147,14 @@ fun SelectedToolsSurface(
     height: Dp,
     strip: List<SelToolEntry>,
     tools: List<SelToolEntry>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Build 278: the header search icon's tools-list search. While open,
+    // a field row takes the strip zone's place at the SAME height (the
+    // slot never moves) and [tools] arrives pre-filtered by the caller.
+    searchOpen: Boolean = false,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    onSearchClose: () -> Unit = {}
 ) {
     val g = PanelGeometry.SelTools
     Column(
@@ -138,12 +164,23 @@ fun SelectedToolsSurface(
             .background(AmBase)
             .testTag("selected_tools_surface")
     ) {
-        SelStripGl(
-            entries = strip,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height((g.PAD_TOP_DP + g.stripZoneHeightDp()).dp)
-        )
+        if (searchOpen) {
+            SelSearchRow(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                onClose = onSearchClose,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(g.searchRowHeightDp().dp)
+            )
+        } else {
+            SelStripGl(
+                entries = strip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height((g.PAD_TOP_DP + g.stripZoneHeightDp()).dp)
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -440,6 +477,80 @@ private fun SelListGl(entries: List<SelToolEntry>, modifier: Modifier = Modifier
                         .height(g.ROW_BOX_DP.dp)
                         .clickable(enabled = e.enabled, onClick = e.onClick)
                         .testTag("sel_tool_${e.id}")
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Build 278: the tools-list search row — shown in the strip zone (at
+ * the strip zone's exact height) while the header's search is open.
+ * A hosted text field (IME input stays on the Compose side, like
+ * every text input in the app) in the surface's own button styling;
+ * typing filters the tools list below by name (the caller filters).
+ */
+@Composable
+private fun SelSearchRow(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val g = PanelGeometry.SelTools
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    Box(
+        modifier = modifier
+            .padding(horizontal = g.STRIP_PAD_H_DP.dp)
+            .testTag("sel_tools_search_row"),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(g.SEARCH_FIELD_H_DP.dp)
+                .clip(RoundedCornerShape(g.SEARCH_CORNER_DP.dp))
+                .background(Color(g.BTN_FILL_ARGB))
+                .border(1.dp, Color(g.BTN_BORDER_ARGB), RoundedCornerShape(g.SEARCH_CORNER_DP.dp))
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Search, contentDescription = null,
+                tint = Color(g.ICON_ARGB), modifier = Modifier.size(g.SEARCH_ICON_DP.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Color(g.LABEL_ARGB), fontSize = 13.sp),
+                cursorBrush = SolidColor(Color(g.GOLD_ARGB)),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester)
+                    .testTag("sel_tools_search_field"),
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) {
+                            Text("Search tools", color = Color(0xFF8C8C8C), fontSize = 13.sp)
+                        }
+                        inner()
+                    }
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onClose)
+                    .testTag("sel_tools_search_close"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Close, contentDescription = "Close search",
+                    tint = Color(g.ICON_ARGB), modifier = Modifier.size(16.dp)
                 )
             }
         }

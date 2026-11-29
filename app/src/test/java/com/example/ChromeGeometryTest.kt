@@ -187,38 +187,55 @@ class ChromeGeometryTest {
         assertEquals(0f, l.zoneTopPx(60f, d), 0f)
     }
 
-    // ── Selected header (219) ───────────────────────────────────────
+    // ── Selected header (278) ───────────────────────────────────────
 
     @Test
-    fun selHeaderFixedSumAndNameCap() {
+    fun selHeaderLeftGroupAndNameCap() {
         val s = ChromeGeometry.SelHeader
-        assertEquals(20f, s.backLeftPx(d), 0f)
-        // Build 260: buttons ×1.2 — btn = 22.8 + 2*4.8 = 32.4 dp,
-        // delete btn = 21.6 + 9.6 = 31.2; fixed sum = 188.4 dp.
-        assertEquals(104.8f, s.nameBoxLeftPx(d), 0.001f) // (10 + 32.4 + 10) * 2
-        // W=800: name wrap = 800 - 188.4*2 = 423.2 → capped at 180 dp = 360.
-        assertEquals(423.2f, s.nameBoxWidthPx(800f, d), 0.001f)
-        assertEquals(360f, s.columnWidthPx(800f, d), 0f)
-        assertEquals(548f, s.layersLeftPx(800f, d), 0.001f) // 104.8 + 423.2 + 20
-        assertEquals(632.8f, s.deleteLeftPx(800f, d), 0.001f) // 548 + 42.4*2
-        assertEquals(715.2f, s.moreLeftPx(800f, d), 0.001f) // 632.8 + 41.2*2
-        // Narrow screen W=500: wrap = 500-376.8 = 123.2 < cap.
-        assertEquals(123.2f, s.columnWidthPx(500f, d), 0.001f)
+        assertEquals(30f, s.closeLeftPx(d), 0f) // 15 dp start pad
+        assertEquals(106f, s.nameLeftPx(d), 0f) // (15 + 34 + 4) * 2
+        // A glyph centred in its 34 dp box: 30 + (34 - 19) = 45.
+        assertEquals(45f, s.boxGlyphLeftPx(30f, 34f, 19f, d), 0f)
+        assertEquals(10f, s.boxTopPx(88f, 34f, d), 0f) // (88 - 68) / 2
+        assertEquals(25f, s.glyphTopPx(88f, 19f, d), 0f) // (88 - 38) / 2
+        // W=800, resolution advance 46, Next advance 50:
+        // nextW = 37*2 + 50 = 124; the right group = 68+20+46+20+124 = 278.
+        assertEquals(124f, s.nextWidthPx(50f, d), 0f)
+        assertEquals(648f, s.nextLeftPx(800f, 124f, d), 0f) // 800 - 28 - 124
+        assertEquals(278f, s.rightGroupWidthPx(46f, 124f, d), 0f)
+        assertEquals(494f, s.searchLeftPx(800f, 46f, 124f, d), 0f) // 800 - 28 - 278
+        assertEquals(582f, s.resLeftPx(800f, 46f, 124f, d), 0f) // 648 - 20 - 46
+        // Name cap: 494 - 20 (group gap) - 36 (chevron box) - 106 (name left).
+        assertEquals(332f, s.nameCapPx(800f, 46f, 124f, d), 0f)
+        assertEquals(310f, s.chevLeftPx(200f, d), 0f) // 106 + 200 + 4
+        assertEquals(672f, s.nextTextLeftPx(648f, d), 0f) // 648 + 24
+        assertEquals(726f, s.nextChevLeftPx(648f, 50f, d), 0f) // 648 + 24 + 50 + 4
+        assertEquals(8f, s.nextTopPx(88f, d), 0f) // (88 - 72) / 2
     }
 
     @Test
-    fun selHeaderColumnAndButtons() {
+    fun selHeaderNameCapNeverNegative() {
         val s = ChromeGeometry.SelHeader
-        // Slot 116 px (58 dp), text height 40: column = 46, top = 35.
-        assertEquals(46f, s.columnHeightPx(40f, d), 0f)
-        assertEquals(35f, s.columnTopPx(116f, 40f, d), 0f)
-        assertEquals(79f, s.underlineTopPx(116f, 40f, d), 0f) // 35 + 40 + 4
-        // Buttons at pad 4.8: a 19 dp glyph's btn = 28.6 dp (57.2 px)
-        // → top 29.4; an 18 dp glyph's btn = 27.6 dp → top 30.4.
-        assertEquals(29.4f, s.btnTopPx(116f, 19f, d), 0.001f)
-        assertEquals(30.4f, s.btnTopPx(116f, 18f, d), 0.001f)
-        assertEquals(39f, s.glyphTopPx(116f, 19f, d), 0f) // (116 - 38) / 2
-        assertEquals(103.6f, s.glyphLeftPx(94f, d), 0.001f) // + 4.8 dp
+        assertEquals(0f, s.nameCapPx(200f, 46f, 124f, d), 0f)
+    }
+
+    // ── Selected controls bar (278) ─────────────────────────────────
+
+    @Test
+    fun selControlsLayout() {
+        val c = ChromeGeometry.SelControls
+        assertEquals(24f, c.playLeftPx(d), 0f) // 12 dp pad
+        assertEquals(96f, c.dividerLeftPx(d), 0f) // (12 + 28 + 8) * 2
+        assertEquals(114f, c.selectLeftPx(d), 0f) // 96 + (1 + 8) * 2
+        assertEquals(720f, c.redoLeftPx(800f, d), 0f) // 800 - 24 - 56
+        assertEquals(644f, c.undoLeftPx(800f, d), 0f) // 720 - (28 + 10) * 2
+        assertEquals(6f, c.btnTopPx(68f, d), 0f) // (68 - 56) / 2
+        assertEquals(33f, c.glyphLeftPx(24f, 19f, d), 0f) // 24 + (28 - 19)
+        assertEquals(15f, c.glyphTopPx(68f, 19f, d), 0f) // (68 - 38) / 2
+        assertEquals(12f, c.dividerTopPx(68f, d), 0f) // (68 - 44) / 2
+        // The timestamp stack: two lines of 30 + 29 px centred in 68.
+        assertEquals(4.5f, c.stackTopPx(68f, 30f, 29f), 0f)
+        assertEquals(350f, c.lineLeftPx(800f, 100f), 0f)
     }
 
     // ── Multi-select bar ────────────────────────────────────────────

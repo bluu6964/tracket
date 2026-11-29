@@ -119,6 +119,12 @@ struct Snapshot {
     int32_t chainLabel = -1;  // atlas entry: "Chain" (the empty-section label)
     bool comfort = false;
     bool multiMode = false;
+    // Build 278: the layer-selected state's strip treatment (the whole
+    // screen is in the selected state: exactly one clip selected, not
+    // multi-select). The selected lane gains the gradient add button,
+    // the 18 dp rounded-left bar corners and the duration pill.
+    bool selStrip = false;
+    int32_t selDurLabel = -1;  // atlas entry: the selected clip's duration ("1:08.3")
     std::vector<Track> tracks;
 };
 
@@ -175,7 +181,8 @@ enum Zone : int32_t {
     kZoneFadeL,     // selected audio clip's fade-in knob
     kZoneFadeR,     // selected audio clip's fade-out knob
     kZoneChainX,    // the selected chain section's delete x
-    kZoneChildX     // a chain child's delete x (clip set)
+    kZoneChildX,    // a chain child's delete x (clip set)
+    kZoneAdd        // build 278: the selected lane's gradient add button (tap only)
 };
 
 // ---- Layout math (single source for drawing AND hit testing; host-tested) ----

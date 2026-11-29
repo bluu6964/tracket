@@ -269,7 +269,15 @@ fun VideoEditorScreen(
     // above the pager, because the reference's 222 dp pager leaves the
     // in-flow stage no room at phone height (see the layout math).
     var selGridOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedClipId) { selGridOpen = false }
+    // Build 278: the selected header's tools-list search (the search
+    // field lives in the build-277 surface's strip zone while open).
+    var selToolsSearchOpen by remember { mutableStateOf(false) }
+    var selToolsQuery by remember { mutableStateOf("") }
+    LaunchedEffect(selectedClipId) {
+        selGridOpen = false
+        selToolsSearchOpen = false
+        selToolsQuery = ""
+    }
     val sel219 = selectedClipId != null && multiSelectIds.isEmpty()
     // The bridge the footer clip panels publish their tools through
     // (MorePanelState): while the panel is open they publish their FULL
@@ -2715,6 +2723,43 @@ fun VideoEditorScreen(
                                     )
                                 }
                             }
+                        },
+                        // Build 278: the reference top bar's right group —
+                        // the REAL export resolution (the same value and
+                        // popover the app header carries), Export as the
+                        // white Next pill, and the tools-list search.
+                        resolutionLabel = exportSettings.resolution.substringBefore(' ').uppercase(),
+                        resolutionOptions = com.example.ui.components.ExportResolutions.map { it.first },
+                        currentResolution = exportSettings.resolution,
+                        onResolutionPick = { viewModel.setExportResolution(it) },
+                        onExportClick = {
+                            exportDone = false
+                            exportedUri = null
+                            viewModel.setExporting(false)
+                            viewModel.setExportProgress(0f)
+                            showExportDialog = true
+                        },
+                        onSearchClick = {
+                            selToolsSearchOpen = !selToolsSearchOpen
+                            if (!selToolsSearchOpen) selToolsQuery = ""
+                        },
+                        searchActive = selToolsSearchOpen,
+                        // The displaced build-276 controls-bar items,
+                        // housed in the header's chevron menu in this state.
+                        onFullscreenClick = { showFullscreenPlayer = true },
+                        gridOn = gridOn,
+                        onToggleGrid = { gridOn = !gridOn },
+                        onAddKeyframeClick = {
+                            selectedClipId?.let { id ->
+                                viewModel.toggleKeyframes(
+                                    id,
+                                    listOf(
+                                        com.example.model.AnimProp.POSITION,
+                                        com.example.model.AnimProp.SCALE,
+                                        com.example.model.AnimProp.ROTATION
+                                    )
+                                )
+                            }
                         }
                     )
                 } else EditorHeader(
@@ -2982,7 +3027,30 @@ fun VideoEditorScreen(
                 // Build 211: the timeline bar's published actions (the
                 // grid's head tiles while the tools panel is open).
                 val barSection = barActionsState.section()
-                PlayControlsSection(
+                if (sel219) {
+                    // Build 278: the selected state's controls bar is the
+                    // reference's (play + divider + select-clips, the
+                    // stacked real timestamp, undo/redo with the redo
+                    // dimmed on an empty stack). Select-clips enters
+                    // multi-select with the selected clip checked first —
+                    // the rail long-press's own transition. The displaced
+                    // items (Fullscreen / Tools / Grid / Add-Keyframe)
+                    // live in the selected header's chevron menu.
+                    com.example.ui.components.SelectedControlsBar(
+                        height = playControlsH,
+                        isPlaying = isPlaying,
+                        canUndo = canUndo,
+                        canRedo = canRedo,
+                        playheadMs = playheadState.value,
+                        totalMs = totalDurationMs,
+                        onPlayPauseClick = { viewModel.togglePlayPause() },
+                        onSelectClipsClick = {
+                            selectedClipId?.let { viewModel.enterMultiSelect(it) }
+                        },
+                        onUndoClick = { viewModel.undo() },
+                        onRedoClick = { viewModel.redo() }
+                    )
+                } else PlayControlsSection(
                     height = playControlsH,
                     isPlaying = isPlaying,
                     canUndo = canUndo,
@@ -3257,7 +3325,16 @@ fun VideoEditorScreen(
                     onReverseAction = onReverseAction,
                     onReplaceAction = onReplaceAction,
                     editingGroupId = editingGroupId,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    // Build 278: the selected lane's gradient add button —
+                    // the dock's own add-media flow (the same picker).
+                    onAddMediaAction = {
+                        mediaPicker.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                            )
+                        )
+                    }
                 )
 
                 // 5b. Tools grid (build 206) — a sheet in NORMAL LAYOUT FLOW
@@ -4113,7 +4190,21 @@ fun VideoEditorScreen(
                                 com.example.ui.components.SelectedToolsSurface(
                                     height = footerH,
                                     strip = strip277,
-                                    tools = list277 + extra277
+                                    // Build 278: while the header's tools
+                                    // search is open, the list is filtered
+                                    // by name (the surface swaps its strip
+                                    // zone for the search field).
+                                    tools = (list277 + extra277).filter { e ->
+                                        !selToolsSearchOpen || selToolsQuery.isBlank() ||
+                                            e.label.contains(selToolsQuery, ignoreCase = true)
+                                    },
+                                    searchOpen = selToolsSearchOpen,
+                                    searchQuery = selToolsQuery,
+                                    onSearchQueryChange = { selToolsQuery = it },
+                                    onSearchClose = {
+                                        selToolsSearchOpen = false
+                                        selToolsQuery = ""
+                                    }
                                 )
                             }
                         }

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.engine.NativeTimelineEngine
+import com.example.engine.TL_EV_ADD_MEDIA
 import com.example.engine.TL_EV_ANIMATE
 import com.example.engine.TL_EV_ARM_LONG_PRESS
 import com.example.engine.TL_EV_BEGIN
@@ -84,6 +85,8 @@ fun NativeTimelineSurface(
     multiSelectIds: Set<String>,
     onLongPressLane: (clipId: String) -> Unit,
     onToggleMulti: (clipId: String) -> Unit,
+    /** Build 278: tap on the selected lane's gradient add button. */
+    onAddMedia: () -> Unit,
     beatMarksMs: List<Long>,
     exportInMs: Long?,
     exportOutMs: Long?,
@@ -133,6 +136,7 @@ fun NativeTimelineSurface(
         machine.onPxPerMsChange = onPxPerMsChange
         machine.onLongPressLane = onLongPressLane
         machine.onToggleMulti = onToggleMulti
+        machine.onAddMedia = onAddMedia
 
         engine.playheadOf = { latestPlayhead.value() }
         engine.update(
@@ -148,7 +152,8 @@ fun NativeTimelineSurface(
                 exportOutMs = exportOutMs,
                 pxPerMs = pxPerMs,
                 comfort = comfortDensity,
-                bottomPadPx = bottomPadDp * density
+                bottomPadPx = bottomPadDp * density,
+                selStrip = selectedClipId != null && multiSelectIds.isEmpty()
             )
         )
         engine.setPlaying(isPlaying)
@@ -214,6 +219,7 @@ private class TlGestureGlue {
     var onPxPerMsChange: (Float) -> Unit = {}
     var onLongPressLane: (String) -> Unit = {}
     var onToggleMulti: (String) -> Unit = {}
+    var onAddMedia: () -> Unit = {}
 
     var touchSlop: Float = 8f
     var longPressMs: Long = 400L
@@ -300,6 +306,7 @@ private class TlGestureGlue {
                 TL_EV_TOGGLE_VISIBILITY -> if (id != null) onToggleClipVisibility(id)
                 TL_EV_TOGGLE_MULTI -> if (id != null) onToggleMulti(id)
                 TL_EV_ENTER_MULTI -> if (id != null) onLongPressLane(id)
+                TL_EV_ADD_MEDIA -> onAddMedia()
                 TL_EV_DELETE -> if (id != null) onDeleteClipById(id)
                 TL_EV_ARM_LONG_PRESS -> armLongPress(a.toLong())
                 TL_EV_CANCEL_LONG_PRESS -> cancelLongPress()

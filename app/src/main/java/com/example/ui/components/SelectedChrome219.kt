@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,20 +7,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,22 +35,14 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -74,43 +59,32 @@ import com.example.engine.UiLabelStyle
 import com.example.engine.VectorCmdBuilder
 import com.example.engine.rememberUiAtlas
 import com.example.model.ChromeGeometry
-import com.example.model.PanelGeometry
-import com.example.model.PagerGrid
 import com.example.ui.theme.AmAccent
 import com.example.ui.util.amChromeSpec
 import com.example.ui.theme.AmBase
 import com.example.ui.theme.AmHairlineStrong
-import com.example.ui.theme.AmInk
-import com.example.ui.theme.AmPanel
-import com.example.ui.theme.AmPanelElevated
-import com.example.ui.theme.AmTextDim
-import com.example.ui.theme.AmTextFaint
 import com.example.ui.theme.AmTextPrimary
-import com.example.ui.theme.AmVioletDeep
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 // Build 219 (Sarowar's HTML reference v4, ai_studio_code__44.html):
-// the SELECTED state's two surfaces — the header that replaces the top
-// bar while a layer is selected, and the 3-page tool pager that
-// replaces the add-dock. Geometry is the reference's own; build 223
+// the SELECTED state's header — it replaces the top bar while a layer
+// is selected. (Its companion surface, build 219's 3-page tool pager,
+// was replaced by build 277's quick-strip + tools-list surface —
+// SelectedToolsSurface.) Geometry is the reference's own; build 223
 // (Sarowar's colour-balance order) moved the colours OFF the
 // reference's blue-grey palette onto the app's unified tokens —
 // layout, order and behaviour unchanged.
 private val SelBg = AmBase
-private val SelBtn = AmPanel
-private val SelBtnActive = AmPanelElevated
-private val SelActiveOutline = AmVioletDeep
-private val SelLabel = AmTextDim
-private val SelDisabled = AmTextFaint
-private val SelBadge = AmAccent
-private val SelBadgeText = AmInk
 private val SelName = AmTextPrimary
 private val SelUnderline = AmHairlineStrong
 private val SelAccent = AmAccent
-private val SelDot = AmHairlineStrong
 
-/** The pager's exact total height: page 154 + dots row 9 + bottom padding 7. */
+/**
+ * The selected state's footer slot height: build 219's pager filled
+ * it (page 154 + dots row 9 + bottom padding 7); since build 277 the
+ * quick-strip + tools-list surface fills it — PanelGeometry.SelTools
+ * .TOTAL_H_DP is the same 170, so the zone budget never moved.
+ */
 const val SELECTED_PAGER_HEIGHT_DP = 170
 
 /**
@@ -442,386 +416,4 @@ private fun SelMenuItem(label: String, icon: ImageVector, tag: String, onClick: 
         onClick = onClick,
         modifier = Modifier.testTag(tag)
     )
-}
-
-/** One tool in the selected state's pager (the reference's .tool-btn). */
-data class PagerTool219(
-    val id: String,
-    val label: String,
-    val icon: ImageVector,
-    val badge: String? = null,
-    val enabled: Boolean = true,
-    val active: Boolean = false,
-    /** Icon rotation in degrees (Flip V reuses the Flip glyph at 90°). */
-    val iconRotate: Float = 0f,
-    val onClick: () -> Unit = {},
-    /**
-     * Build 260: an optional DRAWN glyph (Sarowar's Split / Trim
-     * bracket family — BracketGlyphs.kt) that replaces [icon] in the
-     * page's raster: drawn once into the UI atlas like the multi-select
-     * bar's drawn glyphs (only alpha is read; the blit tint colours
-     * it). [icon] stays as the non-null fallback identity.
-     */
-    val glyphDraw: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null
-)
-
-/** One pager row: its height and whether its labels use the small (9.5 sp) size. */
-data class PagerRow219(
-    val heightDp: Int,
-    val smallLabels: Boolean,
-    val tools: List<PagerTool219>
-)
-
-/**
- * Rasterize a pager icon, pre-rotated by [rotateDeg] (Flip V reuses the
- * Flip glyph at 90° — the old Compose Modifier.rotate, applied to the
- * raster so the GL blit stays axis-aligned; the icon box is square, so
- * the rotation is exact).
- */
-private fun rasterizePagerIcon(
-    painter: androidx.compose.ui.graphics.vector.VectorPainter,
-    sizePx: Int,
-    density: Float,
-    rotateDeg: Float
-): android.graphics.Bitmap {
-    val src = rasterizePainterBitmap(painter, sizePx, density)
-    if (rotateDeg == 0f) return src
-    val out = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
-    val cv = android.graphics.Canvas(out)
-    val m = android.graphics.Matrix()
-    m.postRotate(rotateDeg, sizePx / 2f, sizePx / 2f)
-    cv.drawBitmap(src, m, null)
-    src.recycle()
-    return out
-}
-
-/** One pager button's resolved placement on its page (page px). */
-private class PagerBtnLayout(
-    val tool: PagerTool219,
-    val leftPx: Float,
-    val topPx: Float,
-    val wPx: Float,
-    val hPx: Float,
-    val iconSizeDp: Int,
-    val labelGapDp: Int,
-    val smallLabel: Boolean
-)
-
-private data class PagerBtnEntries(
-    val icon: UiLabelAtlas.Entry?,
-    val labels: List<UiLabelAtlas.Entry?>,
-    val badge: UiLabelAtlas.Entry?
-)
-
-/**
- * Build 251 (UI migration stage 4): one pager page drawn on ONE native
- * GL surface — buttons, icons, auto-fit labels and badges from
- * [PanelGeometry.Pager] (the build-220 fit law, host-tested, measured
- * with the atlas paint so the cut points agree with the draw). The
- * page-level surface is what lets a badge overflow its button's top
- * edge exactly as the Compose badge did. Tap targets stay Compose:
- * invisible boxes at the buttons' rects with the plain clickable (the
- * ripple draws over the surface, the stage-3 header precedent).
- */
-@Composable
-private fun PagerPageGl(buttons: List<PagerBtnLayout>) {
-    val g = PanelGeometry.Pager
-    val density = LocalDensity.current.density
-    val fontScale = LocalDensity.current.fontScale
-    val atlas = rememberUiAtlas()
-    val pad = UiLabelAtlas.PAD.toFloat()
-
-    val painters = buttons.map { b -> key(b.tool.id) { rememberVectorPainter(b.tool.icon) } }
-
-    // Per-button fit + lines, computed once per snapshot.
-    class Prep(
-        val fit: PanelGeometry.Pager.Fit,
-        val style: UiLabelStyle,
-        val effIconDp: Int,
-        val effGapDp: Int,
-        val lineTexts: List<String>,
-        val lineBoxPx: Float
-    )
-    val preps = buttons.map { b ->
-        val innerW = g.innerWidthPx(b.wPx, b.tool.active, density)
-        val fit = g.fit(b.tool.label, if (b.smallLabel) g.FIT_BASE_SMALL_SP else g.FIT_BASE_SP, innerW) { s, sp ->
-            atlas.measure(s, UiLabelStyle.pagerLabel(sp))
-        }
-        val style = UiLabelStyle.pagerLabel(fit.sp)
-        val lineTexts = g.labelLines(b.tool.label, fit, innerW) { s, sp ->
-            atlas.measure(s, UiLabelStyle.pagerLabel(sp))
-        }
-        Prep(
-            fit = fit,
-            style = style,
-            effIconDp = if (!fit.oneLine) minOf(b.iconSizeDp, 16) else b.iconSizeDp,
-            effGapDp = if (!fit.oneLine) 1 else b.labelGapDp,
-            lineTexts = lineTexts,
-            lineBoxPx = fit.sp * g.LINE_HEIGHT_FACTOR * density * fontScale
-        )
-    }
-
-    fun resolveAll(): List<PagerBtnEntries> = buttons.mapIndexed { i, b ->
-        val prep = preps[i]
-        val iconPx = (prep.effIconDp * density).roundToInt()
-        val rot = b.tool.iconRotate.roundToInt()
-        val glyphDraw = b.tool.glyphDraw
-        val icon = if (glyphDraw != null) {
-            // Build 260: a drawn glyph (the Split / Trim brackets)
-            // rasterizes from its DrawScope draw, keyed by tool id.
-            atlas.resolveIcon("pager-drawn:${b.tool.id}:${prep.effIconDp}", iconPx, iconPx) { cv, x, y ->
-                val bmp = rasterizeDrawBitmap(iconPx, iconPx, density) { glyphDraw() }
-                cv.drawBitmap(bmp, x, y, null)
-                bmp.recycle()
-            }
-        } else {
-            atlas.resolveIcon("pager-icon:${b.tool.icon.name}:${prep.effIconDp}:$rot", iconPx, iconPx) { cv, x, y ->
-                val bmp = rasterizePagerIcon(painters[i], iconPx, density, b.tool.iconRotate)
-                cv.drawBitmap(bmp, x, y, null)
-                bmp.recycle()
-            }
-        }
-        val labels = prep.lineTexts.map { atlas.resolve(it, prep.style) }
-        val badge = b.tool.badge?.let { atlas.resolve(it, UiLabelStyle.PAGER_BADGE) }
-        PagerBtnEntries(icon, labels, badge)
-    }
-    var entries = resolveAll()
-    if (atlas.overflowed) {
-        atlas.reset()
-        entries = resolveAll()
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        NativeVectorCanvas(
-            modifier = Modifier.fillMaxSize(),
-            clearArgb = 0,
-            atlas = atlas,
-            drawKey = listOf(entries, atlas.generation),
-            buildCmds = { _, _, dd ->
-                buttons.forEachIndexed { i, b ->
-                    val prep = preps[i]
-                    val e = entries[i]
-                    val cx = b.leftPx + b.wPx / 2f
-                    val cy = b.topPx + b.hPx / 2f
-                    // The button face (+ the active outline, the stroke
-                    // centred on the face edge — the dock rule).
-                    if (b.tool.active) {
-                        addRoundRect(
-                            cx, cy,
-                            b.wPx - g.BORDER_DP * dd, b.hPx - g.BORDER_DP * dd,
-                            (g.BTN_CORNER_DP - g.BORDER_DP / 2f) * dd,
-                            SelBtnActive.toArgb(), g.BORDER_DP * dd, SelActiveOutline.toArgb()
-                        )
-                    } else {
-                        addRoundRect(cx, cy, b.wPx, b.hPx, g.BTN_CORNER_DP * dd, SelBtn.toArgb())
-                    }
-                    // The icon over the label lines, the stack centred.
-                    val fm = atlas.fontMetrics(prep.style)
-                    val stackTop = g.stackTopPx(
-                        b.topPx, b.hPx, b.smallLabel,
-                        prep.effIconDp.toFloat(), prep.effGapDp.toFloat(),
-                        prep.lineTexts.size, prep.lineBoxPx, dd
-                    )
-                    val iconTint = (if (b.tool.enabled) Color.White else SelDisabled).toArgb()
-                    e.icon?.let { ic ->
-                        addText(
-                            ic.index,
-                            b.leftPx + (b.wPx - prep.effIconDp * dd) / 2f - pad,
-                            stackTop - pad,
-                            0f, 0f, ic.rectW.toFloat(), ic.rectH.toFloat(),
-                            tintArgb = iconTint
-                        )
-                    }
-                    val labelTint = (if (b.tool.enabled) SelLabel else SelDisabled).toArgb()
-                    val textBlockTop = stackTop + (prep.effIconDp + prep.effGapDp) * dd
-                    e.labels.forEachIndexed { li, le ->
-                        if (le == null) return@forEachIndexed
-                        val baseline = PanelGeometry.lineBaselinePx(
-                            textBlockTop + li * prep.lineBoxPx, prep.lineBoxPx,
-                            fm.ascent, fm.descent
-                        )
-                        addText(
-                            le.index,
-                            b.leftPx + (b.wPx - le.advance) / 2f + le.bearing - pad,
-                            baseline - le.base,
-                            0f, 0f, le.rectW.toFloat(), le.rectH.toFloat(),
-                            tintArgb = labelTint
-                        )
-                    }
-                    // The badge (overflows the top-right, page surface).
-                    if (b.tool.badge != null) {
-                        e.badge?.let { be ->
-                            val badgeW = g.badgeWidthPx(be.advance, dd)
-                            val badgeH = g.badgeHeightPx(atlas.textHeightPx(UiLabelStyle.PAGER_BADGE), dd)
-                            val badgeLeft = g.badgeLeftPx(b.leftPx + b.wPx, badgeW, dd)
-                            val badgeTop = g.badgeTopPx(b.topPx, dd)
-                            addRoundRect(
-                                badgeLeft + badgeW / 2f, badgeTop + badgeH / 2f,
-                                badgeW, badgeH, g.BADGE_CORNER_DP * dd, SelBadge.toArgb()
-                            )
-                            val bfm = atlas.fontMetrics(UiLabelStyle.PAGER_BADGE)
-                            addText(
-                                be.index,
-                                badgeLeft + g.BADGE_PAD_H_DP * dd + be.bearing - pad,
-                                badgeTop + g.BADGE_PAD_V_DP * dd - bfm.ascent - be.base,
-                                0f, 0f, be.rectW.toFloat(), be.rectH.toFloat(),
-                                tintArgb = SelBadgeText.toArgb()
-                            )
-                        }
-                    }
-                }
-            }
-        )
-        // Tap targets at the buttons' rects, invisible (ripple over GL).
-        buttons.forEach { b ->
-            Box(
-                modifier = Modifier
-                    .offset(x = (b.leftPx / density).dp, y = (b.topPx / density).dp)
-                    .size((b.wPx / density).dp, (b.hPx / density).dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(enabled = b.tool.enabled, onClick = b.tool.onClick)
-                    .testTag("pager_tool_${b.tool.id}")
-            )
-        }
-    }
-}
-
-/**
- * The selected state's toolbar (reference .bottom-toolbar): a 3-page
- * horizontal pager (swipe with snap, one page per swipe) + the
- * pagination dots under it (tap a dot = jump to that page). Page 1/2
- * are rows of .tool-btns; page 3 is the tall-button grid — rows of 3
- * derived from the tool list itself since build 238 (model/PagerGrid).
- */
-@Composable
-fun SelectedToolsPager219(
-    page1: List<PagerRow219>,
-    page2: List<PagerRow219>,
-    page3: List<PagerTool219>,
-    modifier: Modifier = Modifier
-) {
-    val pagerState = rememberPagerState(initialPage = 0) { 3 }
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current.density
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(SelBg)
-            .padding(bottom = 7.dp)
-            .testTag("selected_tools_pager_219")
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            // Build 223: the pager snaps with the standard chrome tween — no spring.
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapAnimationSpec = amChromeSpec()
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(154.dp)
-        ) { page ->
-            // Build 251: each page is one GL surface (PagerPageGl) laid
-            // out by PanelGeometry.Pager — the same rows, heights and
-            // button rects the Compose Columns/Rows produced.
-            val g = PanelGeometry.Pager
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val pageW = maxWidth.value * density
-                val pageH = maxHeight.value * density
-                val buttons = mutableListOf<PagerBtnLayout>()
-                if (page == 2) {
-                    val rows = PagerGrid.rows(page3)
-                    if (rows.isNotEmpty()) {
-                        val rowH = g.page3RowHeightPx(pageH, rows.size, density)
-                        rows.forEachIndexed { rowIdx, rowTools ->
-                            val top = g.PAGE_PAD_TOP_DP * density + rowIdx * (rowH + g.GAP_DP * density)
-                            val btnW = g.buttonWidthPx(pageW, 3, density)
-                            rowTools.forEachIndexed { colIdx, tool ->
-                                if (tool != null) {
-                                    buttons += PagerBtnLayout(
-                                        tool = tool,
-                                        leftPx = g.buttonLeftPx(colIdx, btnW, density),
-                                        topPx = top,
-                                        wPx = btnW,
-                                        hPx = rowH,
-                                        iconSizeDp = 20,
-                                        labelGapDp = 5,
-                                        smallLabel = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    val rows = if (page == 0) page1 else page2
-                    val heightsPx = rows.map { it.heightDp * density }
-                    rows.forEachIndexed { rowIdx, row ->
-                        val btnW = g.buttonWidthPx(pageW, row.tools.size, density)
-                        val top = g.rowTopPx(rowIdx, heightsPx, density)
-                        row.tools.forEachIndexed { colIdx, tool ->
-                            buttons += PagerBtnLayout(
-                                tool = tool,
-                                leftPx = g.buttonLeftPx(colIdx, btnW, density),
-                                topPx = top,
-                                wPx = btnW,
-                                hPx = row.heightDp * density,
-                                iconSizeDp = when {
-                                    row.heightDp <= 36 -> if (page == 0) 16 else 15
-                                    page == 1 && rowIdx == 2 -> 19
-                                    else -> 20
-                                },
-                                labelGapDp = if (row.heightDp <= 36) 2 else 3,
-                                smallLabel = row.smallLabels
-                            )
-                        }
-                    }
-                }
-                PagerPageGl(buttons)
-            }
-        }
-        // Pagination dots: 5×5, active = 14 wide in the name colour.
-        // Build 251: drawn on a small GL surface (PanelGeometry.Pager);
-        // the tap boxes keep the dots' own rects and tags.
-        val g = PanelGeometry.Pager
-        val currentPage = pagerState.currentPage
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height((g.DOTS_TOP_DP + g.DOT_H_DP).dp)
-        ) {
-            NativeVectorCanvas(
-                modifier = Modifier.fillMaxSize(),
-                clearArgb = 0,
-                drawKey = currentPage,
-                buildCmds = { w, _, dd ->
-                    for (i in 0 until 3) {
-                        val dotW = g.dotWidthPx(i, currentPage, dd)
-                        val left = g.dotLeftPx(i, currentPage, w, dd)
-                        addRoundRect(
-                            left + dotW / 2f, (g.DOTS_TOP_DP + g.DOT_H_DP / 2f) * dd,
-                            dotW, g.DOT_H_DP * dd, g.DOT_CORNER_DP * dd,
-                            (if (i == currentPage) SelName else SelDot).toArgb()
-                        )
-                    }
-                }
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = g.DOTS_TOP_DP.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                for (i in 0 until 3) {
-                    Box(
-                        modifier = Modifier
-                            .width(g.dotWidthPx(i, currentPage, 1f).dp)
-                            .height(g.DOT_H_DP.dp)
-                            .clickable { scope.launch { pagerState.animateScrollToPage(i, animationSpec = amChromeSpec()) } }
-                            .testTag("pager_dot_$i")
-                    )
-                }
-            }
-        }
-    }
 }

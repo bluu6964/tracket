@@ -3873,15 +3873,23 @@ fun VideoEditorScreen(
                             toolsInGrid = toolsPanelOpen
                         )
                         if (sel219) {
-                            // Build 219: the 3-page pager, wired to the
-                            // app's real tools. Panel-type tools dispatch
-                            // through the publisher panel's own tool list
-                            // (the ClipOverflowSection IS the availability
-                            // truth: a tool the panel does not offer this
-                            // layer type is absent there and renders
-                            // DISABLED here, in place, never removed).
-                            // Tapping the open panel's tool again closes
-                            // its panel.
+                            // Build 277 (Sarowar's HTML reference
+                            // ai_studio_code__98.html): the selected
+                            // layer's tools surface — a QUICK STRIP of
+                            // pill buttons over a scrolling TOOLS LIST,
+                            // replacing the build-219 3-page pager in
+                            // the same 170 dp footer slot. Panel-type
+                            // tools dispatch through the publisher
+                            // panel's own tool list (the
+                            // ClipOverflowSection IS the availability
+                            // truth: a tool the panel does not offer
+                            // this layer type is absent there and
+                            // renders DISABLED here, in place, never
+                            // removed). Tapping the open panel's tool
+                            // again closes its panel. Tools the
+                            // reference list omits ride BELOW the
+                            // reference rows in the same list, in the
+                            // publisher's own order — nothing is lost.
                             val clip219 = tracks.flatMap { it.clips }.firstOrNull { it.id == targetClipId }
                             if (clip219 != null) {
                                 val type219 = clip219.type
@@ -3895,189 +3903,84 @@ fun VideoEditorScreen(
                                 }
                                 val ph219 = playheadState.value
                                 val isVideoMedia219 = type219 == LayerType.VIDEO && !clip219.isImage && clip219.uri != null
-                                fun panel219(
-                                    id: String,
+                                fun panelEntry(
+                                    toolId: String,
                                     label: String,
                                     fallback: androidx.compose.ui.graphics.vector.ImageVector,
-                                    badge: String? = null,
+                                    badge: com.example.ui.components.SelToolBadge? = null,
+                                    entryId: String = toolId,
                                     isOpen: Boolean,
                                     close: () -> Unit
-                                ) = com.example.ui.components.PagerTool219(
-                                    id = id, label = label, icon = icon219(id, fallback), badge = badge,
-                                    enabled = has219(id), active = isOpen,
-                                    onClick = { if (isOpen) close() else fire219(id) }
+                                ) = com.example.ui.components.SelToolEntry(
+                                    id = entryId, label = label, icon = icon219(toolId, fallback), badge = badge,
+                                    enabled = has219(toolId), active = isOpen,
+                                    onClick = { if (isOpen) close() else fire219(toolId) }
                                 )
-                                fun action219(
+                                fun actionEntry(
                                     id: String,
                                     label: String,
                                     icon: androidx.compose.ui.graphics.vector.ImageVector,
-                                    badge: String? = null,
+                                    badge: com.example.ui.components.SelToolBadge? = null,
                                     enabled: Boolean = true,
                                     active: Boolean = false,
                                     iconRotate: Float = 0f,
                                     onClick: () -> Unit = {}
-                                ) = com.example.ui.components.PagerTool219(
+                                ) = com.example.ui.components.SelToolEntry(
                                     id = id, label = label, icon = icon, badge = badge,
                                     enabled = enabled, active = active, iconRotate = iconRotate, onClick = onClick
                                 )
-                                // Build 260: action219 with a DRAWN glyph
-                                // (Sarowar's Split / Trim brackets) — the
-                                // Material icon stays as the fallback
-                                // identity; the draw paints white (the
-                                // pager blit tint supplies the colour).
-                                fun glyphAction219(
+                                fun glyphEntry(
                                     id: String,
                                     label: String,
                                     fallback: androidx.compose.ui.graphics.vector.ImageVector,
                                     enabled: Boolean = true,
                                     draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
                                     onClick: () -> Unit = {}
-                                ) = com.example.ui.components.PagerTool219(
+                                ) = com.example.ui.components.SelToolEntry(
                                     id = id, label = label, icon = fallback,
                                     enabled = enabled, onClick = onClick, glyphDraw = draw
                                 )
-                                val editTarget219 = when {
-                                    type219 == LayerType.TEXT -> Triple("edit_text", "Edit Text", Icons.Default.TextFields)
-                                    type219 == LayerType.SHAPE -> Triple("edit_shape", "Edit Shape", Icons.Default.Category)
-                                    type219 == LayerType.GROUP -> Triple("edit_group", "Edit Group", Icons.Default.Widgets)
-                                    else -> null
-                                }
-                                val page1_219 = listOf(
-                                    com.example.ui.components.PagerRow219(36, true, listOf(
-                                        action219("speed", "Speed", Icons.Default.Speed,
-                                            enabled = type219 == LayerType.AUDIO || isVideoMedia219 || type219 == LayerType.STICKER,
-                                            active = showAudioSpeedSheet || showStickerSpeedSheet,
-                                            onClick = {
-                                                if (showAudioSpeedSheet) showAudioSpeedSheet = false
-                                                else if (showStickerSpeedSheet) showStickerSpeedSheet = false
-                                                else if (type219 == LayerType.STICKER) { viewModel.beginAdjust(); showStickerSpeedSheet = true }
-                                                else { viewModel.beginAdjust(); showAudioSpeedSheet = true }
-                                            }),
-                                        glyphAction219("trim_left", "Trim Left", Icons.Default.BorderLeft,
-                                            enabled = type219 != LayerType.CHAIN && ph219 > clip219.startMs,
-                                            draw = { drawTrimGlyph(androidx.compose.ui.graphics.Color.White, trimLeft = true) },
-                                            onClick = {
-                                                val d = ph219 - clip219.startMs
-                                                if (d > 0) { viewModel.beginAdjust(); viewModel.trimClipEdge(clip219.id, true, d) }
-                                            }),
-                                        glyphAction219("split", "Split", Icons.Default.ContentCut,
-                                            enabled = type219 != LayerType.CHAIN,
-                                            draw = { drawSplitGlyph(androidx.compose.ui.graphics.Color.White) },
-                                            onClick = {
-                                                viewModel.splitSelectedClip()
-                                            }),
-                                        glyphAction219("trim_right", "Trim Right", Icons.Default.BorderRight,
-                                            enabled = type219 != LayerType.CHAIN && ph219 < clip219.endMs,
-                                            draw = { drawTrimGlyph(androidx.compose.ui.graphics.Color.White, trimLeft = false) },
-                                            onClick = {
-                                                val d = ph219 - clip219.endMs
-                                                if (d < 0) { viewModel.beginAdjust(); viewModel.trimClipEdge(clip219.id, false, d) }
-                                            }),
-                                        action219("audio_mute", "Audio Mute",
-                                            if (clip219.isMuted) Icons.AutoMirrored.Filled.VolumeOff
-                                            else Icons.AutoMirrored.Filled.VolumeUp,
-                                            enabled = type219 == LayerType.AUDIO || isVideoMedia219,
-                                            active = clip219.isMuted,
-                                            onClick = { viewModel.setClipMuted(clip219.id, !clip219.isMuted) })
-                                    )),
-                                    com.example.ui.components.PagerRow219(48, false, listOf(
-                                        panel219("color", "Color & Fill", Icons.Default.FormatColorFill,
-                                            isOpen = editingColorId != null, close = { editingColorId = null }),
-                                        // Border & Shadow: the text editor's
-                                        // Stroke/Shadow tabs (text) and the
-                                        // shape editor's Stroke/Shadow tabs
-                                        // (shape) ARE the app's border+shadow
-                                        // panels; media has no border/shadow
-                                        // control, so it renders disabled.
-                                        com.example.ui.components.PagerTool219(
-                                            id = "border_shadow", label = "Border & Shadow",
-                                            icon = Icons.Default.BorderOuter,
-                                            enabled = type219 == LayerType.TEXT || type219 == LayerType.SHAPE,
-                                            active = editingTextId != null || editShapeClipId != null,
-                                            onClick = {
-                                                if (editingTextId != null) { eyedropperCallback = null; editingTextId = null }
-                                                else if (editShapeClipId != null) editShapeClipId = null
-                                                else fire219(if (type219 == LayerType.TEXT) "edit_text" else "edit_shape")
-                                            }),
-                                        panel219("blend", "Blending & Opacity", Icons.Default.Opacity,
-                                            isOpen = editingBlendId != null, close = { editingBlendId = null })
-                                    )),
-                                    com.example.ui.components.PagerRow219(48, false, listOf(
-                                        panel219("transform", "Move & Transform", Icons.Default.OpenWith,
-                                            isOpen = showTransformMode, close = { showTransformMode = false }),
-                                        com.example.ui.components.PagerTool219(
-                                            id = "edit_text",
-                                            label = editTarget219?.second ?: "Edit Text",
-                                            icon = editTarget219?.third ?: Icons.Default.TextFields,
-                                            enabled = editTarget219 != null && has219(editTarget219.first),
-                                            active = editingTextId != null || editShapeClipId != null,
-                                            onClick = {
-                                                val t = editTarget219
-                                                if (t != null) {
-                                                    if (editingTextId != null) { eyedropperCallback = null; editingTextId = null }
-                                                    else if (editShapeClipId != null) editShapeClipId = null
-                                                    else fire219(t.first)
-                                                }
-                                            }),
-                                        // Presets = the app's animation
-                                        // presets (AnimPresets live in the
-                                        // Animations sheet).
-                                        panel219("animations", "Presets", Icons.Default.Star,
-                                            badge = "NEW",
-                                            isOpen = showClipAnimationsSheet, close = { showClipAnimationsSheet = false }),
-                                        panel219("effects", "Effects", Icons.Default.AutoAwesome,
-                                            isOpen = showClipEffectsSheet, close = { showClipEffectsSheet = false })
-                                    ))
-                                )
-                                val page2_219 = listOf(
-                                    com.example.ui.components.PagerRow219(36, true, listOf(
-                                        panel219("crop", "Crop", Icons.Default.Crop,
-                                            isOpen = showClipCropSheet, close = { showClipCropSheet = false }),
-                                        action219("flip_v", "Flip V", Icons.Default.Flip,
-                                            enabled = type219 != LayerType.AUDIO && type219 != LayerType.CHAIN,
-                                            iconRotate = 90f,
-                                            onClick = { viewModel.flipVerticalSelectedClip() }),
-                                        action219("flip_h", "Flip H", Icons.Default.Flip,
-                                            enabled = type219 != LayerType.AUDIO && type219 != LayerType.CHAIN,
-                                            onClick = { viewModel.flipHorizontalSelectedClip() }),
-                                        action219("solo", "Solo", Icons.Default.Visibility,
-                                            active = soloClipId == clip219.id,
-                                            onClick = { viewModel.toggleSolo(clip219.id) }),
-                                        action219("lock", "Lock", Icons.Default.Lock,
-                                            active = clip219.isLocked,
-                                            onClick = { viewModel.toggleClipLocked(clip219.id) })
-                                    )),
-                                    com.example.ui.components.PagerRow219(48, false, listOf(
-                                        panel219("cutout", "Cutout", Icons.Default.Person,
-                                            isOpen = clip219.cutoutDir != null, close = { fire219("cutout") }),
-                                        panel219("remove", "Remove Object", Icons.Default.AutoFixHigh,
-                                            isOpen = false, close = {}),
-                                        panel219("face_ai", "Face AI", Icons.Default.Face,
-                                            badge = "AI", isOpen = false, close = {})
-                                    )),
-                                    com.example.ui.components.PagerRow219(48, false, listOf(
-                                        panel219("animations", "Animation", Icons.Default.Animation,
-                                            isOpen = showClipAnimationsSheet, close = { showClipAnimationsSheet = false }),
-                                        panel219("masks", "Mask", Icons.Default.Tonality,
-                                            isOpen = showClipMasksSheet, close = { showClipMasksSheet = false }),
-                                        panel219("track", "Track", Icons.Default.GpsFixed,
-                                            isOpen = false, close = {})
-                                    ))
-                                )
-                                val page3_219 = listOf(
-                                    panel219("freeze", "Freeze", Icons.Default.Image,
-                                        isOpen = false, close = {}),
-                                    panel219("extract_audio", "Extract Audio", Icons.Default.Audiotrack,
-                                        isOpen = false, close = {}),
-                                    panel219("face_swap", "Face Swap", Icons.Default.SwapHoriz,
-                                        badge = "AI", isOpen = false, close = {}),
-                                    action219("reverse", "Reverse", Icons.Default.FastRewind,
-                                        enabled = type219 == LayerType.AUDIO || isVideoMedia219,
+                                // The reference's quick strip, in its
+                                // order. Active = real state only: a
+                                // flipped / soloed / locked layer reads
+                                // gold; the momentary actions never do.
+                                val strip277 = listOf(
+                                    glyphEntry("trim_left", "Trim Left", Icons.Default.BorderLeft,
+                                        enabled = type219 != LayerType.CHAIN && ph219 > clip219.startMs,
+                                        draw = { drawTrimGlyph(androidx.compose.ui.graphics.Color.White, trimLeft = true) },
                                         onClick = {
-                                            if (type219 == LayerType.AUDIO) fire219("reverse")
-                                            else startVideoReverse(clip219.id)
+                                            val d = ph219 - clip219.startMs
+                                            if (d > 0) { viewModel.beginAdjust(); viewModel.trimClipEdge(clip219.id, true, d) }
                                         }),
-                                    action219("replace", "Replace", Icons.Default.FindReplace,
+                                    glyphEntry("split", "Split", Icons.Default.ContentCut,
+                                        enabled = type219 != LayerType.CHAIN,
+                                        draw = { drawSplitGlyph(androidx.compose.ui.graphics.Color.White) },
+                                        onClick = {
+                                            viewModel.splitSelectedClip()
+                                        }),
+                                    glyphEntry("trim_right", "Trim Right", Icons.Default.BorderRight,
+                                        enabled = type219 != LayerType.CHAIN && ph219 < clip219.endMs,
+                                        draw = { drawTrimGlyph(androidx.compose.ui.graphics.Color.White, trimLeft = false) },
+                                        onClick = {
+                                            val d = ph219 - clip219.endMs
+                                            if (d < 0) { viewModel.beginAdjust(); viewModel.trimClipEdge(clip219.id, false, d) }
+                                        }),
+                                    actionEntry("flip_v", "Flip V", Icons.Default.Flip,
+                                        enabled = type219 != LayerType.AUDIO && type219 != LayerType.CHAIN,
+                                        active = clip219.isFlippedV,
+                                        iconRotate = 90f,
+                                        onClick = { viewModel.flipVerticalSelectedClip() }),
+                                    actionEntry("flip_h", "Flip H", Icons.Default.Flip,
+                                        enabled = type219 != LayerType.AUDIO && type219 != LayerType.CHAIN,
+                                        active = clip219.isFlippedH,
+                                        onClick = { viewModel.flipHorizontalSelectedClip() }),
+                                    actionEntry("solo", "Solo", Icons.Default.Visibility,
+                                        active = soloClipId == clip219.id,
+                                        onClick = { viewModel.toggleSolo(clip219.id) }),
+                                    actionEntry("lock", "Lock", Icons.Default.Lock,
+                                        active = clip219.isLocked,
+                                        onClick = { viewModel.toggleClipLocked(clip219.id) }),
+                                    actionEntry("replace", "Replace", Icons.Default.FindReplace,
                                         enabled = type219 == LayerType.VIDEO,
                                         onClick = {
                                             replacePicker.launch(
@@ -4085,10 +3988,132 @@ fun VideoEditorScreen(
                                             )
                                         })
                                 )
-                                com.example.ui.components.SelectedToolsPager219(
-                                    page1 = page1_219,
-                                    page2 = page2_219,
-                                    page3 = page3_219
+                                // The reference's tools list, in its order.
+                                val editTarget219 = when {
+                                    type219 == LayerType.TEXT -> Triple("edit_text", "Edit Text", Icons.Default.TextFields)
+                                    type219 == LayerType.SHAPE -> Triple("edit_shape", "Edit Shape", Icons.Default.Category)
+                                    type219 == LayerType.GROUP -> Triple("edit_group", "Edit Group", Icons.Default.Widgets)
+                                    else -> null
+                                }
+                                val list277 = listOf(
+                                    actionEntry("speed", "Speed", Icons.Default.Speed,
+                                        enabled = type219 == LayerType.AUDIO || isVideoMedia219 || type219 == LayerType.STICKER,
+                                        active = showAudioSpeedSheet || showStickerSpeedSheet,
+                                        onClick = {
+                                            if (showAudioSpeedSheet) showAudioSpeedSheet = false
+                                            else if (showStickerSpeedSheet) showStickerSpeedSheet = false
+                                            else if (type219 == LayerType.STICKER) { viewModel.beginAdjust(); showStickerSpeedSheet = true }
+                                            else { viewModel.beginAdjust(); showAudioSpeedSheet = true }
+                                        }),
+                                    actionEntry("audio_mute", "Audio Mute",
+                                        if (clip219.isMuted) Icons.AutoMirrored.Filled.VolumeOff
+                                        else Icons.AutoMirrored.Filled.VolumeUp,
+                                        enabled = type219 == LayerType.AUDIO || isVideoMedia219,
+                                        active = clip219.isMuted,
+                                        onClick = { viewModel.setClipMuted(clip219.id, !clip219.isMuted) }),
+                                    panelEntry("color", "Color & Fill", Icons.Default.FormatColorFill,
+                                        isOpen = editingColorId != null, close = { editingColorId = null }),
+                                    // Border & Shadow: the text editor's
+                                    // Stroke/Shadow tabs (text) and the
+                                    // shape editor's Stroke/Shadow tabs
+                                    // (shape) ARE the app's border+shadow
+                                    // panels; media has no border/shadow
+                                    // control, so it renders disabled.
+                                    com.example.ui.components.SelToolEntry(
+                                        id = "border_shadow", label = "Border & Shadow",
+                                        icon = Icons.Default.BorderOuter,
+                                        enabled = type219 == LayerType.TEXT || type219 == LayerType.SHAPE,
+                                        active = editingTextId != null || editShapeClipId != null,
+                                        onClick = {
+                                            if (editingTextId != null) { eyedropperCallback = null; editingTextId = null }
+                                            else if (editShapeClipId != null) editShapeClipId = null
+                                            else fire219(if (type219 == LayerType.TEXT) "edit_text" else "edit_shape")
+                                        }),
+                                    panelEntry("blend", "Blending & Opacity", Icons.Default.Opacity,
+                                        isOpen = editingBlendId != null, close = { editingBlendId = null }),
+                                    panelEntry("transform", "Move & Transform", Icons.Default.OpenWith,
+                                        isOpen = showTransformMode, close = { showTransformMode = false }),
+                                    // The layer's primary editor, in the
+                                    // reference's Edit Shape slot: Edit
+                                    // Shape (shape) / Edit Text (text) /
+                                    // Edit Group (group); layers without
+                                    // one render it disabled, in place.
+                                    com.example.ui.components.SelToolEntry(
+                                        id = editTarget219?.first ?: "edit_text",
+                                        label = editTarget219?.second ?: "Edit Text",
+                                        icon = editTarget219?.third ?: Icons.Default.TextFields,
+                                        enabled = editTarget219 != null && has219(editTarget219.first),
+                                        active = editingTextId != null || editShapeClipId != null,
+                                        onClick = {
+                                            val t = editTarget219
+                                            if (t != null) {
+                                                if (editingTextId != null) { eyedropperCallback = null; editingTextId = null }
+                                                else if (editShapeClipId != null) editShapeClipId = null
+                                                else fire219(t.first)
+                                            }
+                                        }),
+                                    // Presets = the app's animation
+                                    // presets (AnimPresets live in the
+                                    // Animations sheet).
+                                    panelEntry("animations", "Presets", Icons.Default.Star,
+                                        badge = com.example.ui.components.SelToolBadge.NEW,
+                                        entryId = "presets",
+                                        isOpen = showClipAnimationsSheet, close = { showClipAnimationsSheet = false }),
+                                    panelEntry("effects", "Effects", Icons.Default.AutoAwesome,
+                                        isOpen = showClipEffectsSheet, close = { showClipEffectsSheet = false }),
+                                    panelEntry("crop", "Crop", Icons.Default.Crop,
+                                        isOpen = showClipCropSheet, close = { showClipCropSheet = false }),
+                                    panelEntry("cutout", "Cutout", Icons.Default.Person,
+                                        isOpen = clip219.cutoutDir != null, close = { fire219("cutout") }),
+                                    panelEntry("remove", "Remove Object", Icons.Default.AutoFixHigh,
+                                        isOpen = false, close = {}),
+                                    panelEntry("face_ai", "Face AI", Icons.Default.Face,
+                                        badge = com.example.ui.components.SelToolBadge.AI, isOpen = false, close = {}),
+                                    panelEntry("animations", "Animation", Icons.Default.Animation,
+                                        isOpen = showClipAnimationsSheet, close = { showClipAnimationsSheet = false }),
+                                    panelEntry("masks", "Mask", Icons.Default.Tonality,
+                                        isOpen = showClipMasksSheet, close = { showClipMasksSheet = false }),
+                                    panelEntry("track", "Track", Icons.Default.GpsFixed,
+                                        isOpen = false, close = {}),
+                                    panelEntry("freeze", "Freeze", Icons.Default.Image,
+                                        isOpen = false, close = {}),
+                                    panelEntry("extract_audio", "Extract Audio", Icons.Default.Audiotrack,
+                                        isOpen = false, close = {}),
+                                    panelEntry("face_swap", "Face Swap", Icons.Default.SwapHoriz,
+                                        badge = com.example.ui.components.SelToolBadge.AI, isOpen = false, close = {}),
+                                    actionEntry("reverse", "Reverse", Icons.Default.FastRewind,
+                                        enabled = type219 == LayerType.AUDIO || isVideoMedia219,
+                                        onClick = {
+                                            if (type219 == LayerType.AUDIO) fire219("reverse")
+                                            else startVideoReverse(clip219.id)
+                                        })
+                                )
+                                // The app's own tools the reference list
+                                // omits, appended in the publisher's
+                                // order and dispatched through the
+                                // section — a tap here behaves exactly
+                                // like a tap in the tools grid.
+                                val consumed277 = setOf(
+                                    "edit_text", "edit_shape", "edit_group",
+                                    "effects", "animations", "color", "transform", "crop", "blend",
+                                    "cutout", "remove", "face_ai", "face_swap", "masks", "track",
+                                    "freeze", "extract_audio",
+                                    // The strip and the screen-level rows
+                                    // carry these section ids themselves.
+                                    "speed", "reverse", "lock", "solo"
+                                )
+                                val extra277 = section219?.tools.orEmpty()
+                                    .filter { it.id !in consumed277 }
+                                    .map { tool ->
+                                        com.example.ui.components.SelToolEntry(
+                                            id = tool.id, label = tool.label, icon = tool.icon,
+                                            onClick = { section219?.onTool(tool) }
+                                        )
+                                    }
+                                com.example.ui.components.SelectedToolsSurface(
+                                    height = footerH,
+                                    strip = strip277,
+                                    tools = list277 + extra277
                                 )
                             }
                         }

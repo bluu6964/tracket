@@ -263,7 +263,17 @@ enum class UiLabelStyle(
     CHIP_8_XBOLD(8f, 800),
 
     /** Build 253 (stage 6): project-card duration badge: 9 sp SemiBold. */
-    TEXT_9_SEMI(9f, 600);
+    TEXT_9_SEMI(9f, 600),
+
+    /** Build 277: the selected-tools quick strip's labels: 11 sp Medium. */
+    SEL_STRIP_LABEL(11f, 500),
+
+    /** Build 277: the selected-tools list's labels: 15 sp Regular / Medium (active). */
+    SEL_LIST_LABEL(15f, 400),
+    SEL_LIST_LABEL_MED(15f, 500),
+
+    /** Build 277: the selected-tools list's badges (NEW / AI): 10 sp Bold, 0.4 sp tracking. */
+    SEL_BADGE(10f, 700, letterSpacingSp = 0.4f);
 
     companion object {
         /** The pager label style for an auto-fit size (7.5–10 sp in 0.5 steps). */

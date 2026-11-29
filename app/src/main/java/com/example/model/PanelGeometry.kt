@@ -559,4 +559,158 @@ object PanelGeometry {
         fun replaceTextLeftPx(density: Float): Float =
             replaceImageLeftPx(density) + (REPLACE_IMG_DP + REPLACE_TEXT_GAP_DP) * density
     }
+
+    // ── Selected-state tools surface (SelectedToolsSurface, build 277) ──
+    //
+    // Build 277 (Sarowar's HTML reference ai_studio_code__98.html,
+    // "Video Editor UI - Quick Strip & Tools"): the selected layer's
+    // bottom area is a QUICK STRIP (a horizontally scrolling row of
+    // small pill buttons, icon over an 11 sp label) over a divider,
+    // then a vertically scrolling TOOLS LIST (a 46 dp rounded icon
+    // box + a 15 sp label per row). The surface fills the selected
+    // state's footer slot EXACTLY: [TOTAL_H_DP] is the same 170 dp
+    // the screen's layout math budgets for the slot (the build-219
+    // pager's height), so the canvas budget is untouched (CANVAS
+    // LAW). Gold #DB9A2B is THIS surface's active colour (the
+    // reference's); the rest of the app keeps build 276's cyan /
+    // slate tokens.
+
+    object SelTools {
+        /** The surface's total height — the selected-state footer slot. */
+        const val TOTAL_H_DP = 170f
+
+        // The reference's colours (ARGB ints, so the law is host-testable).
+        const val BTN_FILL_ARGB = 0xFF1B1B1B.toInt()
+        const val BTN_BORDER_ARGB = 0xFF282828.toInt()
+        const val GOLD_ARGB = 0xFFDB9A2B.toInt()
+        /** The active button/row fill: gold at 14% (the reference's rgba). */
+        const val GOLD_FILL_ALPHA = 0.14f
+        const val LABEL_ARGB = 0xFFEBEBEB.toInt()
+        const val ICON_ARGB = 0xFFF1F1F1.toInt()
+        const val DIVIDER_ARGB = 0xFF202020.toInt()
+        const val BADGE_NEW_BG_ARGB = 0xFF22C55E.toInt()
+        const val BADGE_NEW_TEXT_ARGB = 0xFF052E16.toInt()
+        const val BADGE_AI_FROM_ARGB = 0xFF8B5CF6.toInt()
+        const val BADGE_AI_TO_ARGB = 0xFF3B82F6.toInt()
+        const val BADGE_TEXT_ARGB = 0xFFFFFFFF.toInt()
+        /** Disabled entries draw at this fraction of their colours (the grid's dim rule). */
+        const val DISABLED_DIM = 0.38f
+
+        // Sheet chrome.
+        const val PAD_TOP_DP = 8f
+        const val DIVIDER_H_DP = 1f
+        const val BORDER_DP = 1f
+
+        // Quick strip (the reference's .quick-strip / .quick-tool-btn).
+        const val STRIP_PAD_H_DP = 15f
+        const val STRIP_PAD_TOP_DP = 2f
+        const val STRIP_PAD_BOTTOM_DP = 10f
+        const val STRIP_MARGIN_BOTTOM_DP = 10f
+        const val STRIP_BTN_MIN_W_DP = 66f
+        const val STRIP_BTN_H_DP = 54f
+        const val STRIP_BTN_CORNER_DP = 10f
+        const val STRIP_BTN_PAD_H_DP = 8f
+        const val STRIP_GAP_DP = 8f
+        const val STRIP_ICON_DP = 18f
+        const val STRIP_ICON_GAP_DP = 5f
+
+        // Tools list (the reference's .tools-list / .tool-row).
+        const val LIST_PAD_H_DP = 15f
+        const val LIST_PAD_BOTTOM_DP = 22f
+        const val ROW_BOX_DP = 46f
+        const val ROW_CORNER_DP = 10f
+        const val ROW_GAP_DP = 13f
+        const val ROW_ICON_DP = 21f
+        const val ROW_LABEL_GAP_DP = 15f
+        const val BADGE_GAP_DP = 8f
+        const val BADGE_PAD_H_DP = 6f
+        const val BADGE_PAD_V_DP = 2f
+        const val BADGE_CORNER_DP = 5f
+
+        /** The strip zone's height: its top pad + the button + bottom pad + bottom margin. */
+        fun stripZoneHeightDp(): Float =
+            STRIP_PAD_TOP_DP + STRIP_BTN_H_DP + STRIP_PAD_BOTTOM_DP + STRIP_MARGIN_BOTTOM_DP
+
+        /** The tools list's viewport height inside the total slot. */
+        fun listViewportHeightDp(): Float =
+            TOTAL_H_DP - PAD_TOP_DP - stripZoneHeightDp() - DIVIDER_H_DP
+
+        /** A strip button's top inside the surface. */
+        fun stripButtonTopPx(density: Float): Float =
+            (PAD_TOP_DP + STRIP_PAD_TOP_DP) * density
+
+        /** The divider's top inside the surface. */
+        fun dividerTopPx(density: Float): Float =
+            (PAD_TOP_DP + stripZoneHeightDp()) * density
+
+        /** The list viewport's top inside the surface. */
+        fun listTopPx(density: Float): Float =
+            dividerTopPx(density) + DIVIDER_H_DP * density
+
+        /** One strip button's width: the 66 dp floor, or the label + its 8+8 padding. */
+        fun stripButtonWidthPx(labelAdvancePx: Float, density: Float): Float =
+            max(STRIP_BTN_MIN_W_DP * density, labelAdvancePx + 2f * STRIP_BTN_PAD_H_DP * density)
+
+        /** Strip button [index]'s left edge for the measured button [widthsPx]. */
+        fun stripButtonLeftPx(index: Int, widthsPx: List<Float>, density: Float): Float {
+            var x = STRIP_PAD_H_DP * density
+            for (i in 0 until index) x += widthsPx[i] + STRIP_GAP_DP * density
+            return x
+        }
+
+        /** The strip's full scrollable content width for the measured button [widthsPx]. */
+        fun stripContentWidthPx(widthsPx: List<Float>, density: Float): Float {
+            var w = 2f * STRIP_PAD_H_DP * density
+            for (bw in widthsPx) w += bw + STRIP_GAP_DP * density
+            if (widthsPx.isNotEmpty()) w -= STRIP_GAP_DP * density
+            return w
+        }
+
+        /** The icon+label stack's top inside a strip button (the stack is centred). */
+        fun stripStackTopPx(buttonTopPx: Float, labelLinePx: Float, density: Float): Float {
+            val stack = STRIP_ICON_DP * density + STRIP_ICON_GAP_DP * density + labelLinePx
+            return buttonTopPx + (STRIP_BTN_H_DP * density - stack) / 2f
+        }
+
+        /** Tools row [index]'s top inside the list's scrollable content. */
+        fun rowTopPx(index: Int, density: Float): Float =
+            index * (ROW_BOX_DP + ROW_GAP_DP) * density
+
+        /** The list's full scrollable content height for [rows] rows (incl. the bottom pad). */
+        fun listContentHeightPx(rows: Int, density: Float): Float {
+            if (rows <= 0) return LIST_PAD_BOTTOM_DP * density
+            return (rows * ROW_BOX_DP + (rows - 1) * ROW_GAP_DP + LIST_PAD_BOTTOM_DP) * density
+        }
+
+        /** A row's icon-box left edge. */
+        fun rowBoxLeftPx(density: Float): Float = LIST_PAD_H_DP * density
+
+        /** A row's icon left edge: centred in its 46 dp box. */
+        fun rowIconLeftPx(density: Float): Float =
+            (LIST_PAD_H_DP + (ROW_BOX_DP - ROW_ICON_DP) / 2f) * density
+
+        /** A row's icon top: centred in its 46 dp box. */
+        fun rowIconTopPx(rowTopPx: Float, density: Float): Float =
+            rowTopPx + (ROW_BOX_DP - ROW_ICON_DP) / 2f * density
+
+        /** A row's label left edge: list pad + the icon box + the 15 dp gap. */
+        fun rowLabelLeftPx(density: Float): Float =
+            (LIST_PAD_H_DP + ROW_BOX_DP + ROW_LABEL_GAP_DP) * density
+
+        /** A badge's width: text advance + 6+6 horizontal padding. */
+        fun badgeWidthPx(advancePx: Float, density: Float): Float =
+            advancePx + 2f * BADGE_PAD_H_DP * density
+
+        /** A badge's height: the text's layout height + 2+2 vertical padding. */
+        fun badgeHeightPx(textHeightPx: Float, density: Float): Float =
+            textHeightPx + 2f * BADGE_PAD_V_DP * density
+
+        /** A badge's left edge: the label's advance + the 8 dp gap after the label. */
+        fun badgeLeftPx(labelAdvancePx: Float, density: Float): Float =
+            rowLabelLeftPx(density) + labelAdvancePx + BADGE_GAP_DP * density
+
+        /** A badge's top: centred on the row's 46 dp box. */
+        fun badgeTopPx(rowTopPx: Float, badgeHeightPx: Float, density: Float): Float =
+            rowTopPx + (ROW_BOX_DP * density - badgeHeightPx) / 2f
+    }
 }
